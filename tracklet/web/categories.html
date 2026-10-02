@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Категории — Tracklet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-name">Tracklet</span>
+    </div>
+    <nav class="nav">
+      <a href="index.html" class="nav-item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+        <span>Сводка</span>
+      </a>
+      <a href="categories.html" class="nav-item active">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg>
+        <span>Категории</span>
+      </a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="header">
+      <div>
+        <h1>Категории</h1>
+        <p class="muted">Правила, по которым время делится на категории</p>
+      </div>
+    </header>
+
+    <div class="grid two">
+      <section class="card">
+        <h2>Категории</h2>
+        <ul class="cat-list" id="categories"></ul>
+        <form class="inline-form" id="category-form">
+          <input type="color" id="category-color" value="#5b8def" aria-label="Цвет категории">
+          <input type="text" id="category-name" placeholder="Новая категория" maxlength="40" required>
+          <button type="submit" class="btn">Добавить</button>
+        </form>
+        <p class="error" id="category-error" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2>Без категории</h2>
+        <p class="muted small">Приложения и сайты за последние 30 дней, которым не назначена категория</p>
+        <div class="rows" id="unassigned"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Правила</h2>
+      <form class="inline-form" id="rule-form">
+        <select id="rule-kind" aria-label="Тип правила">
+          <option value="process">Приложение</option>
+          <option value="domain">Сайт</option>
+        </select>
+        <input type="text" id="rule-name" placeholder="code.exe или github.com" required>
+        <select id="rule-category" aria-label="Категория"></select>
+        <button type="submit" class="btn">Добавить правило</button>
+      </form>
+      <div class="grid two">
+        <div>
+          <h3>Приложения</h3>
+          <div class="rule-list" id="process-rules"></div>
+        </div>
+        <div>
+          <h3>Сайты</h3>
+          <div class="rule-list" id="domain-rules"></div>
+        </div>
+      </div>
+      <p class="muted small">Правило для сайта важнее правила для браузера: страница на youtube.com попадёт в свою категорию, даже если Chrome отнесён к другой.</p>
+    </section>
+  </main>
+</div>
+<script src="common.js"></script>
+<script src="categories.js"></script>
+</body>
+</html>
