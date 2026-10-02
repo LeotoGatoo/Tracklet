@@ -1,0 +1,34 @@
+﻿# local config
+CLAUDE.md
+.claude/
+.env
+.env.*
+
+# activity data
+*.db
+*.sqlite
+*.sqlite3
+*.log
+data/
+dumps/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# node
+node_modules/
+dist/
+
+# android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+
+# ide
+.idea/
+.vscode/
