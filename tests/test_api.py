@@ -83,3 +83,8 @@ def test_delete_category_removes_its_rules(client):
     assert client.delete(f"/api/categories/{cat}").status_code == 204
     assert client.get("/api/rules").json()["domains"] == []
     assert client.delete(f"/api/categories/{cat}").status_code == 404
+
+
+def test_static_pages_are_served(client):
+    for path in ("/categories.html", "/common.js", "/categories.js", "/app.js", "/style.css"):
+        assert client.get(path).status_code == 200
