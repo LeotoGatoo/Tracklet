@@ -56,3 +56,23 @@ def test_short_segments_are_dropped(setup):
 
     rows = db.get_activity(conn, 0, 1000)
     assert [r["process"] for r in rows] == ["b.exe"]
+
+
+def test_browser_url_is_attached(tmp_path):
+    from tracklet.browser import BrowserState
+
+    conn = db.connect(tmp_path / "b.db")
+    src = FakeSource()
+    state = BrowserState()
+    tracker = Tracker(conn, src, "pc", browser=state)
+
+    src.window = ("chrome.exe", "Docs")
+    state.set("https://example.com/docs?token=secret#top")
+    tracker.tick(100)
+    src.window = ("code.exe", "main.py")
+    tracker.tick(110)
+    tracker.stop(120)
+
+    rows = db.get_activity(conn, 0, 1000)
+    assert rows[0]["url"] == "https://example.com/docs"
+    assert rows[1]["url"] is None
