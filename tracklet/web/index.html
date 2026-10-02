@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracklet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-name">Tracklet</span>
+    </div>
+    <nav class="nav">
+      <a href="#" class="nav-item active">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+        <span>Сводка</span>
+      </a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="header">
+      <div>
+        <h1 id="title">Сегодня</h1>
+        <p id="subtitle" class="muted"></p>
+      </div>
+      <div class="controls">
+        <div class="segmented" id="periods">
+          <button type="button" data-period="day" class="on">День</button>
+          <button type="button" data-period="week">Неделя</button>
+          <button type="button" data-period="month">Месяц</button>
+        </div>
+        <button type="button" id="refresh" class="btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 20v-5h-5"/></svg>
+          Обновить
+        </button>
+      </div>
+    </header>
+
+    <div class="grid two wide-left">
+      <section class="card">
+        <h2>Время по категориям</h2>
+        <div class="categories">
+          <div class="donut" id="donut"><div class="donut-hole"><span class="muted small">Всего</span><strong id="total">0 мин</strong></div></div>
+          <ul class="legend" id="legend"></ul>
+        </div>
+      </section>
+      <section class="card">
+        <h2 id="buckets-title">Активность по часам</h2>
+        <div class="bars" id="bars"></div>
+        <p class="muted small" id="peak"></p>
+      </section>
+    </div>
+
+    <div class="grid two">
+      <section class="card">
+        <h2>Приложения</h2>
+        <div class="rows" id="apps"></div>
+      </section>
+      <section class="card">
+        <h2>Сайты</h2>
+        <div class="rows" id="sites"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
