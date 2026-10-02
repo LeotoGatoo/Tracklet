@@ -39,3 +39,14 @@ def test_category_flow(client):
 def test_set_unknown_category(client):
     r = client.put("/api/processes/code.exe/category", json={"category_id": 999})
     assert r.status_code == 404
+
+
+def test_browser_tab_accepts_and_cleans_url(tmp_path):
+    from tracklet.browser import BrowserState
+
+    state = BrowserState()
+    c = TestClient(create_app(tmp_path / "x.db", state))
+    assert c.post("/api/browser/tab", json={"url": "https://a.com/p?q=1"}).status_code == 204
+    assert state.get() == "https://a.com/p"
+    c.post("/api/browser/tab", json={"url": "chrome://settings"})
+    assert state.get() is None

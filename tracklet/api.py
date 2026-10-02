@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from tracklet import db
+from tracklet.browser import BrowserState
 
 
 class CategoryIn(BaseModel):
@@ -11,11 +12,16 @@ class CategoryIn(BaseModel):
     color: str | None = None
 
 
+class TabIn(BaseModel):
+    url: str | None = None
+
+
 class ProcessCategoryIn(BaseModel):
     category_id: int
 
 
-def create_app(db_path):
+def create_app(db_path, browser=None):
+    browser = browser or BrowserState()
     app = FastAPI(title="Tracklet")
 
     def get_conn():
@@ -56,13 +62,9 @@ def create_app(db_path):
             raise HTTPException(404, "category not found")
         return {"process": process, "category_id": body.category_id}
 
+    @app.post("/api/browser/tab", status_code=204)
+    def browser_tab(body: TabIn):
+        browser.set(body.url)
+
     return app
 
-
-if __name__ == "__main__":
-    import sys
-
-    import uvicorn
-
-    path = sys.argv[1] if len(sys.argv) > 1 else "tracklet.db"
-    uvicorn.run(create_app(path), host="127.0.0.1", port=8765)
