@@ -61,3 +61,16 @@ def test_domain_rules_crud(client):
 
     assert client.delete("/api/domains/wikipedia.org/category").status_code == 204
     assert client.delete("/api/domains/wikipedia.org/category").status_code == 404
+
+
+def test_buckets_endpoint(client):
+    r = client.get("/api/buckets", params={"start": 0, "end": 7200, "by": "hour"})
+    assert r.status_code == 200
+    assert r.json()[0]["seconds"] == 90
+    assert client.get("/api/buckets", params={"start": 0, "end": 1, "by": "year"}).status_code == 400
+
+
+def test_index_page_is_served(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Tracklet" in r.text

@@ -1,10 +1,15 @@
 import sqlite3
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from tracklet import db
 from tracklet.browser import BrowserState
+
+WEB_DIR = Path(__file__).with_name("web")
+STEPS = {"hour": 3600, "day": 86400}
 
 
 class CategoryIn(BaseModel):
@@ -42,6 +47,12 @@ def create_app(db_path, browser=None):
             "by_process": [dict(r) for r in db.time_by_process(conn, start, end)],
             "by_domain": [dict(r) for r in db.time_by_domain(conn, start, end)],
         }
+
+    @app.get("/api/buckets")
+    def buckets(start: int, end: int, by: str = "hour", conn=Depends(get_conn)):
+        if by not in STEPS:
+            raise HTTPException(400, "by must be hour or day")
+        return db.time_buckets(conn, start, end, STEPS[by])
 
     @app.get("/api/categories")
     def categories(conn=Depends(get_conn)):
@@ -89,5 +100,6 @@ def create_app(db_path, browser=None):
     def browser_tab(body: TabIn):
         browser.set(body.url)
 
+    app.mount("/", StaticFiles(directory=WEB_DIR, html=True))
     return app
 
