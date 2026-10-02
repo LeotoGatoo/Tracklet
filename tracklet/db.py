@@ -58,3 +58,20 @@ def time_by_category(conn, start, end):
         " GROUP BY category ORDER BY seconds DESC",
         (start, end),
     ).fetchall()
+
+
+def time_by_process(conn, start, end):
+    return conn.execute(
+        "SELECT a.process AS process, c.name AS category, c.color AS color,"
+        "       SUM(a.ended_at - a.started_at) AS seconds"
+        " FROM activity a"
+        " LEFT JOIN process_category pc ON pc.process = a.process"
+        " LEFT JOIN categories c ON c.id = pc.category_id"
+        " WHERE a.started_at >= ? AND a.started_at < ?"
+        " GROUP BY a.process ORDER BY seconds DESC",
+        (start, end),
+    ).fetchall()
+
+
+def list_categories(conn):
+    return conn.execute("SELECT * FROM categories ORDER BY name").fetchall()
