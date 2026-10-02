@@ -66,6 +66,11 @@ def create_app(db_path, browser=None):
             raise HTTPException(409, "category already exists")
         return {"id": cat_id, "name": body.name}
 
+    @app.delete("/api/categories/{category_id}", status_code=204)
+    def delete_category(category_id: int, conn=Depends(get_conn)):
+        if not db.delete_category(conn, category_id):
+            raise HTTPException(404, "category not found")
+
     @app.put("/api/processes/{process}/category")
     def set_category(process: str, body: ProcessCategoryIn, conn=Depends(get_conn)):
         try:

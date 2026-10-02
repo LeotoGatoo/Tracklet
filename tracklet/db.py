@@ -89,6 +89,12 @@ def list_categories(conn):
     return conn.execute("SELECT * FROM categories ORDER BY name").fetchall()
 
 
+def delete_category(conn, category_id):
+    cur = conn.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+    conn.commit()
+    return cur.rowcount > 0
+
+
 def set_process_category(conn, process, category_id):
     conn.execute(
         "INSERT INTO process_category (process, category_id) VALUES (?, ?)"

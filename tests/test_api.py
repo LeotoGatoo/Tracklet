@@ -74,3 +74,12 @@ def test_index_page_is_served(client):
     r = client.get("/")
     assert r.status_code == 200
     assert "Tracklet" in r.text
+
+
+def test_delete_category_removes_its_rules(client):
+    cat = client.post("/api/categories", json={"name": "Учёба"}).json()["id"]
+    client.put("/api/domains/wikipedia.org/category", json={"category_id": cat})
+
+    assert client.delete(f"/api/categories/{cat}").status_code == 204
+    assert client.get("/api/rules").json()["domains"] == []
+    assert client.delete(f"/api/categories/{cat}").status_code == 404
