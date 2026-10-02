@@ -9,12 +9,18 @@ CREATE TABLE IF NOT EXISTS process_category (
     category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS domain_category (
+    domain      TEXT PRIMARY KEY,
+    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS activity (
     id           INTEGER PRIMARY KEY,
     device       TEXT NOT NULL,
     process      TEXT NOT NULL,
     window_title TEXT,
     url          TEXT,
+    domain       TEXT,
     started_at   INTEGER NOT NULL,
     ended_at     INTEGER NOT NULL
 );

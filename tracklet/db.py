@@ -1,7 +1,42 @@
 import sqlite3
 from pathlib import Path
+from urllib.parse import urlsplit
 
 SCHEMA = Path(__file__).with_name("schema.sql")
+
+# приоритет: правило для домена, затем правило для процесса
+CATEGORY_JOINS = (
+    " LEFT JOIN domain_category dc ON dc.domain = a.domain"
+    " LEFT JOIN process_category pc ON pc.process = a.process"
+    " LEFT JOIN categories c ON c.id = COALESCE(dc.category_id, pc.category_id)"
+)
+
+DEFAULT_CATEGORIES = [
+    ("Разработка", "#5b8def"),
+    ("Учёба", "#3fb68b"),
+    ("Общение", "#e8a33d"),
+    ("Развлечения", "#d9647a"),
+    ("Прочее", "#8a94a6"),
+]
+DEFAULT_PROCESSES = {
+    "code.exe": "Разработка",
+    "pycharm64.exe": "Разработка",
+    "windowsterminal.exe": "Разработка",
+    "telegram.exe": "Общение",
+    "discord.exe": "Общение",
+    "steam.exe": "Развлечения",
+    "spotify.exe": "Развлечения",
+    "winword.exe": "Учёба",
+    "powerpnt.exe": "Учёба",
+}
+DEFAULT_DOMAINS = {
+    "github.com": "Разработка",
+    "stackoverflow.com": "Разработка",
+    "youtube.com": "Развлечения",
+    "twitch.tv": "Развлечения",
+    "web.telegram.org": "Общение",
+    "wikipedia.org": "Учёба",
+}
 
 
 def connect(path):
@@ -9,14 +44,26 @@ def connect(path):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+    columns = [r["name"] for r in conn.execute("PRAGMA table_info(activity)")]
+    if "domain" not in columns:
+        conn.execute("ALTER TABLE activity ADD COLUMN domain TEXT")
     return conn
+
+
+def domain_of(url):
+    if not url:
+        return None
+    host = urlsplit(url).hostname
+    if host and host.startswith("www."):
+        host = host[4:]
+    return host
 
 
 def add_activity(conn, device, process, title, url, started_at, ended_at):
     cur = conn.execute(
-        "INSERT INTO activity (device, process, window_title, url, started_at, ended_at)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        (device, process, title, url, started_at, ended_at),
+        "INSERT INTO activity (device, process, window_title, url, domain, started_at, ended_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (device, process, title, url, domain_of(url), started_at, ended_at),
     )
     conn.commit()
     return cur.lastrowid
@@ -38,6 +85,10 @@ def add_category(conn, name, color=None):
     return cur.lastrowid
 
 
+def list_categories(conn):
+    return conn.execute("SELECT * FROM categories ORDER BY name").fetchall()
+
+
 def set_process_category(conn, process, category_id):
     conn.execute(
         "INSERT INTO process_category (process, category_id) VALUES (?, ?)"
@@ -47,13 +98,54 @@ def set_process_category(conn, process, category_id):
     conn.commit()
 
 
+def set_domain_category(conn, domain, category_id):
+    conn.execute(
+        "INSERT INTO domain_category (domain, category_id) VALUES (?, ?)"
+        " ON CONFLICT(domain) DO UPDATE SET category_id = excluded.category_id",
+        (domain, category_id),
+    )
+    conn.commit()
+
+
+def delete_process_rule(conn, process):
+    cur = conn.execute("DELETE FROM process_category WHERE process = ?", (process,))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def delete_domain_rule(conn, domain):
+    cur = conn.execute("DELETE FROM domain_category WHERE domain = ?", (domain,))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def list_rules(conn):
+    processes = conn.execute(
+        "SELECT pc.process AS name, c.id AS category_id, c.name AS category"
+        " FROM process_category pc JOIN categories c ON c.id = pc.category_id ORDER BY pc.process"
+    ).fetchall()
+    domains = conn.execute(
+        "SELECT dc.domain AS name, c.id AS category_id, c.name AS category"
+        " FROM domain_category dc JOIN categories c ON c.id = dc.category_id ORDER BY dc.domain"
+    ).fetchall()
+    return {"processes": [dict(r) for r in processes], "domains": [dict(r) for r in domains]}
+
+
+def seed_defaults(conn):
+    if conn.execute("SELECT 1 FROM categories LIMIT 1").fetchone():
+        return
+    ids = {name: add_category(conn, name, color) for name, color in DEFAULT_CATEGORIES}
+    for process, name in DEFAULT_PROCESSES.items():
+        set_process_category(conn, process, ids[name])
+    for domain, name in DEFAULT_DOMAINS.items():
+        set_domain_category(conn, domain, ids[name])
+
+
 def time_by_category(conn, start, end):
     return conn.execute(
-        "SELECT COALESCE(c.name, 'Без категории') AS category,"
+        "SELECT COALESCE(c.name, 'Без категории') AS category, c.color AS color,"
         "       SUM(a.ended_at - a.started_at) AS seconds"
-        " FROM activity a"
-        " LEFT JOIN process_category pc ON pc.process = a.process"
-        " LEFT JOIN categories c ON c.id = pc.category_id"
+        " FROM activity a" + CATEGORY_JOINS +
         " WHERE a.started_at >= ? AND a.started_at < ?"
         " GROUP BY category ORDER BY seconds DESC",
         (start, end),
@@ -73,5 +165,12 @@ def time_by_process(conn, start, end):
     ).fetchall()
 
 
-def list_categories(conn):
-    return conn.execute("SELECT * FROM categories ORDER BY name").fetchall()
+def time_by_domain(conn, start, end):
+    return conn.execute(
+        "SELECT a.domain AS domain, c.name AS category, c.color AS color,"
+        "       SUM(a.ended_at - a.started_at) AS seconds"
+        " FROM activity a" + CATEGORY_JOINS +
+        " WHERE a.started_at >= ? AND a.started_at < ? AND a.domain IS NOT NULL"
+        " GROUP BY a.domain ORDER BY seconds DESC",
+        (start, end),
+    ).fetchall()

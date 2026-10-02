@@ -36,3 +36,42 @@ def test_set_process_category_overwrites(conn):
 
     result = db.time_by_category(conn, 0, 100)
     assert result[0]["category"] == "Отдых"
+
+
+def test_domain_rule_overrides_process_rule(conn):
+    work = db.add_category(conn, "Работа")
+    fun = db.add_category(conn, "Развлечения")
+    db.set_process_category(conn, "chrome.exe", work)
+    db.set_domain_category(conn, "youtube.com", fun)
+    db.add_activity(conn, "pc", "chrome.exe", "Docs", "https://docs.example.com/a", 0, 50)
+    db.add_activity(conn, "pc", "chrome.exe", "Video", "https://www.youtube.com/watch", 50, 80)
+
+    result = {r["category"]: r["seconds"] for r in db.time_by_category(conn, 0, 100)}
+    assert result == {"Работа": 50, "Развлечения": 30}
+    domains = {r["domain"] for r in db.time_by_domain(conn, 0, 100)}
+    assert domains == {"docs.example.com", "youtube.com"}
+
+
+def test_seed_defaults_runs_once(conn):
+    db.seed_defaults(conn)
+    count = len(db.list_categories(conn))
+    db.seed_defaults(conn)
+    assert len(db.list_categories(conn)) == count
+    assert any(r["name"] == "code.exe" for r in db.list_rules(conn)["processes"])
+
+
+def test_old_database_gets_domain_column(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute(
+        "CREATE TABLE activity (id INTEGER PRIMARY KEY, device TEXT NOT NULL, process TEXT NOT NULL,"
+        " window_title TEXT, url TEXT, started_at INTEGER NOT NULL, ended_at INTEGER NOT NULL)"
+    )
+    old.commit()
+    old.close()
+
+    conn = db.connect(path)
+    db.add_activity(conn, "pc", "a.exe", "t", "https://x.org/p", 0, 5)
+    assert db.get_activity(conn, 0, 10)[0]["domain"] == "x.org"
