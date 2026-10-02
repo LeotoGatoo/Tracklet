@@ -1,25 +1,8 @@
 const PERIOD_DAYS = { day: 1, week: 7, month: 30 };
 const TITLES = { day: "Сегодня", week: "Неделя", month: "Месяц" };
-const NO_CATEGORY_COLOR = "#8a94a6";
 const REFRESH_MS = 60000;
 
 let period = "day";
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function fmt(seconds) {
-  const minutes = Math.round(seconds / 60);
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h && m) return h + " ч " + m + " мин";
-  if (h) return h + " ч";
-  return m + " мин";
-}
 
 function periodRange() {
   const start = new Date();
@@ -29,12 +12,6 @@ function periodRange() {
   end.setHours(0, 0, 0, 0);
   end.setDate(end.getDate() + 1);
   return { start, end, from: Math.floor(start / 1000), to: Math.floor(end / 1000) };
-}
-
-async function getJson(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(url + " " + res.status);
-  return res.json();
 }
 
 function renderCategories(items) {
