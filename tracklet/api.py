@@ -40,6 +40,7 @@ def create_app(db_path, browser=None):
         return {
             "by_category": [dict(r) for r in db.time_by_category(conn, start, end)],
             "by_process": [dict(r) for r in db.time_by_process(conn, start, end)],
+            "by_domain": [dict(r) for r in db.time_by_domain(conn, start, end)],
         }
 
     @app.get("/api/categories")
@@ -61,6 +62,28 @@ def create_app(db_path, browser=None):
         except sqlite3.IntegrityError:
             raise HTTPException(404, "category not found")
         return {"process": process, "category_id": body.category_id}
+
+    @app.put("/api/domains/{domain}/category")
+    def set_domain_category(domain: str, body: ProcessCategoryIn, conn=Depends(get_conn)):
+        try:
+            db.set_domain_category(conn, domain, body.category_id)
+        except sqlite3.IntegrityError:
+            raise HTTPException(404, "category not found")
+        return {"domain": domain, "category_id": body.category_id}
+
+    @app.get("/api/rules")
+    def rules(conn=Depends(get_conn)):
+        return db.list_rules(conn)
+
+    @app.delete("/api/processes/{process}/category", status_code=204)
+    def delete_process_rule(process: str, conn=Depends(get_conn)):
+        if not db.delete_process_rule(conn, process):
+            raise HTTPException(404, "rule not found")
+
+    @app.delete("/api/domains/{domain}/category", status_code=204)
+    def delete_domain_rule(domain: str, conn=Depends(get_conn)):
+        if not db.delete_domain_rule(conn, domain):
+            raise HTTPException(404, "rule not found")
 
     @app.post("/api/browser/tab", status_code=204)
     def browser_tab(body: TabIn):

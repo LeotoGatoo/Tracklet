@@ -50,3 +50,14 @@ def test_browser_tab_accepts_and_cleans_url(tmp_path):
     assert state.get() == "https://a.com/p"
     c.post("/api/browser/tab", json={"url": "chrome://settings"})
     assert state.get() is None
+
+
+def test_domain_rules_crud(client):
+    cat = client.post("/api/categories", json={"name": "Учёба"}).json()["id"]
+    assert client.put("/api/domains/wikipedia.org/category", json={"category_id": cat}).status_code == 200
+
+    rules = client.get("/api/rules").json()
+    assert rules["domains"][0]["name"] == "wikipedia.org"
+
+    assert client.delete("/api/domains/wikipedia.org/category").status_code == 204
+    assert client.delete("/api/domains/wikipedia.org/category").status_code == 404
