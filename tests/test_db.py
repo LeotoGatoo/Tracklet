@@ -75,3 +75,14 @@ def test_old_database_gets_domain_column(tmp_path):
     conn = db.connect(path)
     db.add_activity(conn, "pc", "a.exe", "t", "https://x.org/p", 0, 5)
     assert db.get_activity(conn, 0, 10)[0]["domain"] == "x.org"
+
+
+def test_time_buckets_split_across_hours(conn):
+    dev = db.add_category(conn, "Разработка", "#5b8def")
+    db.set_process_category(conn, "code.exe", dev)
+    db.add_activity(conn, "pc", "code.exe", "a", None, 3000, 4200)
+    db.add_activity(conn, "pc", "game.exe", "b", None, 4200, 4260)
+
+    result = db.time_buckets(conn, 0, 7200, 3600)
+    assert [(b["index"], b["seconds"]) for b in result] == [(0, 600), (1, 660)]
+    assert result[1]["category"] == "Разработка"

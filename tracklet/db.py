@@ -165,6 +165,36 @@ def time_by_process(conn, start, end):
     ).fetchall()
 
 
+def time_buckets(conn, start, end, step):
+    rows = conn.execute(
+        "SELECT a.started_at AS s, a.ended_at AS e, c.name AS category, c.color AS color"
+        " FROM activity a" + CATEGORY_JOINS +
+        " WHERE a.started_at >= ? AND a.started_at < ?",
+        (start, end),
+    ).fetchall()
+    buckets = {}
+    for r in rows:
+        t = r["s"]
+        while t < r["e"]:
+            index = (t - start) // step
+            piece_end = min(r["e"], start + (index + 1) * step)
+            slot = buckets.setdefault(index, {})
+            key = (r["category"], r["color"])
+            slot[key] = slot.get(key, 0) + (piece_end - t)
+            t = piece_end
+    result = []
+    for index in sorted(buckets):
+        slot = buckets[index]
+        (category, color), _ = max(slot.items(), key=lambda kv: kv[1])
+        result.append({
+            "index": index,
+            "seconds": sum(slot.values()),
+            "category": category,
+            "color": color,
+        })
+    return result
+
+
 def time_by_domain(conn, start, end):
     return conn.execute(
         "SELECT a.domain AS domain, c.name AS category, c.color AS color,"
