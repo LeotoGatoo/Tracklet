@@ -1,17 +1,30 @@
-const PERIOD_DAYS = { day: 1, week: 7, month: 30 };
-const TITLES = { day: "Сегодня", week: "Неделя", month: "Месяц" };
+const CURRENT_TITLES = { day: "Сегодня", week: "Эта неделя", month: "Этот месяц" };
 const REFRESH_MS = 60000;
 
 let period = "day";
+let offset = 0;
 
+// offset — на сколько периодов назад от текущего (0 — текущий, -1 — предыдущий)
 function periodRange() {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - (PERIOD_DAYS[period] - 1));
-  const end = new Date();
-  end.setHours(0, 0, 0, 0);
-  end.setDate(end.getDate() + 1);
-  return { start, end, from: Math.floor(start / 1000), to: Math.floor(end / 1000) };
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let start, end;
+  if (period === "day") {
+    start = new Date(today);
+    start.setDate(start.getDate() + offset);
+    end = new Date(start);
+    end.setDate(end.getDate() + 1);
+  } else if (period === "week") {
+    start = new Date(today);
+    start.setDate(start.getDate() - ((today.getDay() + 6) % 7) + offset * 7);
+    end = new Date(start);
+    end.setDate(end.getDate() + 7);
+  } else {
+    start = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    end = new Date(today.getFullYear(), today.getMonth() + offset + 1, 1);
+  }
+  const days = Math.round((end - start) / 86400000);
+  return { start, end, days, from: Math.floor(start / 1000), to: Math.floor(end / 1000) };
 }
 
 function renderCategories(items) {
@@ -37,8 +50,7 @@ function renderCategories(items) {
     const li = el("li");
     const dot = el("span", "dot");
     dot.style.background = color;
-    li.append(dot, el("span", "name", c.category), el("span", "time", fmt(c.seconds)),
-      el("span", "pct", Math.round((c.seconds / total) * 100) + "%"));
+    li.append(dot, el("span", "name", c.category), el("span", "time", fmt(c.seconds)));
     legend.append(li);
   }
   document.getElementById("donut").style.background = "conic-gradient(" + stops.join(", ") + ")";
@@ -54,7 +66,7 @@ function bucketLabel(index, range) {
 }
 
 function renderBuckets(items, range) {
-  const count = period === "day" ? 24 : PERIOD_DAYS[period];
+  const count = period === "day" ? 24 : range.days;
   const byIndex = new Map(items.map((b) => [b.index, b]));
   const max = Math.max(1, ...items.map((b) => b.seconds));
 
@@ -120,14 +132,27 @@ function renderRows(containerId, items, nameKey) {
   }
 }
 
+function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function periodTitle(range) {
+  if (offset === 0) return CURRENT_TITLES[period];
+  const fmtDate = (opts) => range.start.toLocaleDateString("ru-RU", opts);
+  if (period === "day") return offset === -1 ? "Вчера" : fmtDate({ day: "numeric", month: "long" });
+  if (period === "week") return "Неделя";
+  return capitalize(fmtDate({ month: "long", year: "numeric" }));
+}
+
 function renderHeader(range) {
-  document.getElementById("title").textContent = TITLES[period];
+  document.getElementById("title").textContent = periodTitle(range);
   const last = new Date(range.end - 1);
   const fmtDate = (d, opts) => d.toLocaleDateString("ru-RU", opts);
   document.getElementById("subtitle").textContent = period === "day"
-    ? fmtDate(last, { weekday: "long", day: "numeric", month: "long" })
-    : fmtDate(range.start, { day: "numeric", month: "long" }) + " — " + fmtDate(last, { day: "numeric", month: "long" });
+    ? fmtDate(last, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    : fmtDate(range.start, { day: "numeric", month: "long" }) + " — " + fmtDate(last, { day: "numeric", month: "long", year: "numeric" });
   document.getElementById("buckets-title").textContent = period === "day" ? "Активность по часам" : "Активность по дням";
+  document.getElementById("next").disabled = offset >= 0;
 }
 
 async function load() {
@@ -157,7 +182,16 @@ document.getElementById("periods").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-period]");
   if (!btn) return;
   period = btn.dataset.period;
+  offset = 0;
   for (const b of document.querySelectorAll("#periods button")) b.classList.toggle("on", b === btn);
+  load();
+});
+document.getElementById("prev").addEventListener("click", () => {
+  offset -= 1;
+  load();
+});
+document.getElementById("next").addEventListener("click", () => {
+  if (offset < 0) offset += 1;
   load();
 });
 document.getElementById("refresh").addEventListener("click", load);

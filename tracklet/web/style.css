@@ -178,7 +178,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .legend .dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
 .legend .name { flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .legend .time { color: var(--muted); }
-.legend .pct { width: 40px; text-align: right; font-weight: 600; }
 
 .bars {
   display: flex;
@@ -272,3 +271,8 @@ input[type="color"] {
 .rule-row select { max-width: 190px; }
 .rule-label { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rule-row > .row-name { flex-grow: 1; }
+
+.pager { display: flex; gap: 6px; }
+.btn.icon { width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 20px; line-height: 1; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn:disabled:hover { border-color: var(--border); }
