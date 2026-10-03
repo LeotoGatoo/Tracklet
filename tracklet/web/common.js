@@ -32,3 +32,102 @@ async function api(url, method, body) {
 }
 
 const getJson = (url) => api(url);
+
+const ICONS = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3 3 15 0 18"/><path d="M12 3c-3 3-3 15 0 18"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+};
+
+const NAV = [
+  ["index.html", "Сводка", "home"],
+  ["apps.html", "Приложения", "apps"],
+  ["sites.html", "Сайты", "globe"],
+  ["categories.html", "Категории", "tag"],
+];
+
+function renderSidebar(active) {
+  const side = document.getElementById("sidebar");
+  const brand = el("div", "brand");
+  brand.append(el("span", "brand-mark"), el("span", "brand-name", "Tracklet"));
+  const nav = el("nav", "nav");
+  for (const [href, label, icon] of NAV) {
+    const link = el("a", "nav-item" + (href === active ? " active" : ""));
+    link.href = href;
+    link.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[icon] + "</svg>";
+    link.append(el("span", "", label));
+    nav.append(link);
+  }
+  side.append(brand, nav);
+}
+
+// ----- выбор периода (общий для сводки, приложений и сайтов) -----
+
+const CURRENT_TITLES = { day: "Сегодня", week: "Эта неделя", month: "Этот месяц" };
+
+// offset — на сколько периодов назад от текущего (0 — текущий, -1 — предыдущий)
+function periodRange(period, offset) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let start, end;
+  if (period === "day") {
+    start = new Date(today);
+    start.setDate(start.getDate() + offset);
+    end = new Date(start);
+    end.setDate(end.getDate() + 1);
+  } else if (period === "week") {
+    start = new Date(today);
+    start.setDate(start.getDate() - ((today.getDay() + 6) % 7) + offset * 7);
+    end = new Date(start);
+    end.setDate(end.getDate() + 7);
+  } else {
+    start = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    end = new Date(today.getFullYear(), today.getMonth() + offset + 1, 1);
+  }
+  const days = Math.round((end - start) / 86400000);
+  return { start, end, days, from: Math.floor(start / 1000), to: Math.floor(end / 1000) };
+}
+
+function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function periodTitle(view, range) {
+  if (view.offset === 0) return CURRENT_TITLES[view.period];
+  const fmtDate = (opts) => range.start.toLocaleDateString("ru-RU", opts);
+  if (view.period === "day") return view.offset === -1 ? "Вчера" : fmtDate({ day: "numeric", month: "long" });
+  if (view.period === "week") return "Неделя";
+  return capitalize(fmtDate({ month: "long", year: "numeric" }));
+}
+
+function renderPeriodHeader(view, range) {
+  document.getElementById("title").textContent = periodTitle(view, range);
+  const last = new Date(range.end - 1);
+  const fmtDate = (d, opts) => d.toLocaleDateString("ru-RU", opts);
+  document.getElementById("subtitle").textContent = view.period === "day"
+    ? fmtDate(last, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    : fmtDate(range.start, { day: "numeric", month: "long" }) + " — " + fmtDate(last, { day: "numeric", month: "long", year: "numeric" });
+  document.getElementById("next").disabled = view.offset >= 0;
+}
+
+function bindPeriodControls(view, onChange) {
+  document.getElementById("periods").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-period]");
+    if (!btn) return;
+    view.period = btn.dataset.period;
+    view.offset = 0;
+    for (const b of document.querySelectorAll("#periods button")) b.classList.toggle("on", b === btn);
+    onChange();
+  });
+  document.getElementById("prev").addEventListener("click", () => {
+    view.offset -= 1;
+    onChange();
+  });
+  document.getElementById("next").addEventListener("click", () => {
+    if (view.offset < 0) view.offset += 1;
+    onChange();
+  });
+  document.getElementById("refresh").addEventListener("click", onChange);
+}

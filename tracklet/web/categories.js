@@ -150,4 +150,5 @@ document.getElementById("rule-form").addEventListener("submit", async (e) => {
   input.value = "";
 });
 
+renderSidebar("categories.html");
 load().catch(console.error);
