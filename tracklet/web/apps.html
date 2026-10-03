@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Приложения — Tracklet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-kind="process" data-page="apps.html">
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <main class="main">
+    <header class="header">
+      <div>
+        <h1 id="title">Сегодня</h1>
+        <p id="subtitle" class="muted"></p>
+      </div>
+      <div class="controls">
+        <div class="pager">
+          <button type="button" id="prev" class="btn icon" aria-label="Предыдущий период">&lsaquo;</button>
+          <button type="button" id="next" class="btn icon" aria-label="Следующий период" disabled>&rsaquo;</button>
+        </div>
+        <div class="segmented" id="periods">
+          <button type="button" data-period="day" class="on">День</button>
+          <button type="button" data-period="week">Неделя</button>
+          <button type="button" data-period="month">Месяц</button>
+        </div>
+        <button type="button" id="refresh" class="btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 20v-5h-5"/></svg>
+          Обновить
+        </button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="list-head">
+        <h2>Приложения</h2>
+        <input type="search" id="search" placeholder="Поиск" aria-label="Поиск">
+      </div>
+      <p class="muted small" id="total"></p>
+      <div class="rows" id="list"></div>
+    </section>
+  </main>
+</div>
+<script src="common.js"></script>
+<script src="list.js"></script>
+</body>
+</html>
