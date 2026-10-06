@@ -1,6 +1,7 @@
 ﻿# local config
 CLAUDE.md
 .claude/
+diploma/
 .env
 .env.*
 
