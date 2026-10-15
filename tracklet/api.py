@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from tracklet import db
 from tracklet.browser import BrowserState
+from tracklet.sync import SYNC_PORT, Pairing, local_addresses
 
 WEB_DIR = Path(__file__).with_name("web")
 STEPS = {"hour": 3600, "day": 86400}
@@ -25,8 +26,9 @@ class ProcessCategoryIn(BaseModel):
     category_id: int
 
 
-def create_app(db_path, browser=None):
+def create_app(db_path, browser=None, pairing=None):
     browser = browser or BrowserState()
+    pairing = pairing or Pairing()
     app = FastAPI(title="Tracklet")
 
     def get_conn():
@@ -100,6 +102,20 @@ def create_app(db_path, browser=None):
     def delete_domain_rule(domain: str, conn=Depends(get_conn)):
         if not db.delete_domain_rule(conn, domain):
             raise HTTPException(404, "rule not found")
+
+    @app.post("/api/pairing")
+    def new_pairing_code():
+        code, expires_at = pairing.new_code()
+        return {"code": code, "expires_at": expires_at, "addresses": local_addresses(), "port": SYNC_PORT}
+
+    @app.get("/api/devices")
+    def devices(conn=Depends(get_conn)):
+        return [dict(r) for r in db.list_devices(conn)]
+
+    @app.delete("/api/devices/{device_id}", status_code=204)
+    def delete_device(device_id: int, conn=Depends(get_conn)):
+        if not db.delete_device(conn, device_id):
+            raise HTTPException(404, "device not found")
 
     @app.post("/api/browser/tab", status_code=204)
     def browser_tab(body: TabIn):
