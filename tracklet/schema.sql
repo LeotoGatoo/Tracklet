@@ -27,3 +27,13 @@ CREATE TABLE IF NOT EXISTS activity (
 
 CREATE INDEX IF NOT EXISTS idx_activity_started ON activity(started_at);
 CREATE INDEX IF NOT EXISTS idx_activity_process ON activity(process);
+
+CREATE TABLE IF NOT EXISTS devices (
+    id           INTEGER PRIMARY KEY,
+    name         TEXT NOT NULL UNIQUE,
+    token_hash   TEXT NOT NULL UNIQUE,
+    created_at   INTEGER NOT NULL,
+    last_sync_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_activity_device ON activity(device, started_at);

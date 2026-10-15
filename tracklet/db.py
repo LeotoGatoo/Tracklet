@@ -210,3 +210,50 @@ def time_by_domain(conn, start, end):
         " GROUP BY a.domain ORDER BY seconds DESC",
         (start, end),
     ).fetchall()
+
+
+def add_device(conn, name, token_hash, now, reserved=()):
+    taken = {r["name"] for r in conn.execute("SELECT name FROM devices")} | set(reserved)
+    unique, n = name, 2
+    while unique in taken:
+        unique = f"{name} {n}"
+        n += 1
+    cur = conn.execute(
+        "INSERT INTO devices (name, token_hash, created_at) VALUES (?, ?, ?)",
+        (unique, token_hash, now),
+    )
+    conn.commit()
+    return cur.lastrowid, unique
+
+
+def device_by_token_hash(conn, token_hash):
+    return conn.execute("SELECT * FROM devices WHERE token_hash = ?", (token_hash,)).fetchone()
+
+
+def list_devices(conn):
+    return conn.execute(
+        "SELECT id, name, created_at, last_sync_at FROM devices ORDER BY created_at"
+    ).fetchall()
+
+
+def delete_device(conn, device_id):
+    cur = conn.execute("DELETE FROM devices WHERE id = ?", (device_id,))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+# Телефон присылает время по часам: за каждый час — полный список приложений.
+# Час, присланный повторно, полностью заменяет старые записи этого часа.
+def save_hourly_usage(conn, device, hours, now):
+    with conn:
+        for hour in hours:
+            conn.execute(
+                "DELETE FROM activity WHERE device = ? AND started_at = ?", (device["name"], hour["start"])
+            )
+            for app in hour["apps"]:
+                conn.execute(
+                    "INSERT INTO activity (device, process, window_title, url, domain, started_at, ended_at)"
+                    " VALUES (?, ?, ?, NULL, NULL, ?, ?)",
+                    (device["name"], app["package"], app["label"], hour["start"], hour["start"] + app["seconds"]),
+                )
+        conn.execute("UPDATE devices SET last_sync_at = ? WHERE id = ?", (now, device["id"]))
