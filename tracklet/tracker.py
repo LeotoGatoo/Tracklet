@@ -1,5 +1,6 @@
 import socket
 import sys
+import threading
 import time
 
 from tracklet import db
@@ -58,12 +59,19 @@ def load_source():
     raise RuntimeError("unsupported platform: " + sys.platform)
 
 
-def run(db_path, browser=None, interval=1.0):
+# stop — остановить трекер (выход из программы), paused — пауза из меню в трее.
+# На паузе текущий сегмент закрывается, и новые не начинаются.
+def run(db_path, browser=None, stop=None, paused=None, source=None, interval=1.0):
+    stop = stop or threading.Event()
+    paused = paused or threading.Event()
     conn = db.connect(db_path)
-    tracker = Tracker(conn, load_source(), socket.gethostname(), browser=browser)
-    try:
-        while True:
-            tracker.tick(time.time())
-            time.sleep(interval)
-    except KeyboardInterrupt:
-        tracker.stop(time.time())
+    tracker = Tracker(conn, source or load_source(), socket.gethostname(), browser=browser)
+    while not stop.is_set():
+        now = time.time()
+        if paused.is_set():
+            tracker.stop(now)
+        else:
+            tracker.tick(now)
+        stop.wait(interval)
+    tracker.stop(time.time())
+    conn.close()
