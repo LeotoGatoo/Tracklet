@@ -25,11 +25,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val reader = UsageReader(applicationContext)
+        if (SyncSettings(this).isPaired) Sync.schedule(this)
         setContent {
             TrackletTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -102,10 +105,42 @@ fun App(reader: UsageReader, openSettings: () -> Unit) {
         }
     }
 
-    if (granted) {
-        TodayScreen(usage)
-    } else {
+    if (!granted) {
         PermissionScreen(openSettings)
+        return
+    }
+
+    var tab by remember { mutableIntStateOf(0) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f)) {
+            if (tab == 0) TodayScreen(usage) else SyncScreen()
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TabButton("Сегодня", tab == 0, Modifier.weight(1f)) { tab = 0 }
+            TabButton("Компьютер", tab == 1, Modifier.weight(1f)) { tab = 1 }
+        }
+    }
+}
+
+@Composable
+fun TabButton(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent),
+    ) {
+        Text(
+            label,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
