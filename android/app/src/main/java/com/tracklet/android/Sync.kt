@@ -22,24 +22,29 @@ sealed class SyncResult {
 
 object Sync {
 
-    // системная статистика хранится около недели, раньше смысла отправлять нет
-    private const val FIRST_SYNC_DAYS = 7L
+    // компьютер принимает не больше 40 дней за запрос, отправляем по неделе
+    private const val HOURS_PER_REQUEST = 7 * 24
     private const val WORK_NAME = "sync"
 
     suspend fun run(context: Context): SyncResult = withContext(Dispatchers.IO) {
         val settings = SyncSettings(context)
         val token = settings.token
         if (!settings.isPaired || token == null) return@withContext SyncResult.NotPaired
-
-        val reader = UsageReader(context)
-        if (!reader.hasPermission()) return@withContext SyncResult.Failed("Нет доступа к статистике")
+        if (!Collector.collect(context)) return@withContext SyncResult.Failed("Нет доступа к статистике")
 
         val now = System.currentTimeMillis()
-        val from = maxOf(settings.nextHour, now - FIRST_SYNC_DAYS * 24 * HOUR_MS)
-        val hours = reader.hourlyUsage(from, now)
+        val currentHour = now / HOUR_MS * HOUR_MS
+        val hours = UsageDatabase(context).use { db ->
+            val from = if (settings.nextHour > 0) settings.nextHour else db.firstHour() ?: currentHour
+            hoursFrom(db, from, now)
+        }
 
         try {
-            sendWithRediscovery(settings, token, hours)
+            for (chunk in hours.entries.chunked(HOURS_PER_REQUEST)) {
+                sendWithRediscovery(settings, token, chunk.associate { it.key to it.value })
+                // запоминаем продвижение после каждой порции, чтобы при обрыве не начинать сначала
+                settings.nextHour = minOf(chunk.last().key + HOUR_MS, currentHour)
+            }
         } catch (e: SyncException) {
             if (e.status == 401) {
                 settings.forget()
@@ -52,8 +57,23 @@ object Sync {
 
         settings.lastSyncAt = now
         // текущий час ещё не закончился, поэтому в следующий раз отправим его снова
-        settings.nextHour = now / HOUR_MS * HOUR_MS
+        settings.nextHour = currentHour
         SyncResult.Ok(hours.size)
+    }
+
+    // Все часы подряд, включая пустые: пустой час тоже нужно отправить,
+    // чтобы компьютер удалил устаревшие записи за него.
+    private fun hoursFrom(db: UsageDatabase, from: Long, now: Long): Map<Long, List<AppUsage>> {
+        val hours = sortedMapOf<Long, MutableList<AppUsage>>()
+        var hour = from
+        while (hour < now) {
+            hours[hour] = ArrayList()
+            hour += HOUR_MS
+        }
+        for (row in db.rows(from, now)) {
+            hours[row.hourStart]?.add(AppUsage(row.packageName, row.label, row.millis))
+        }
+        return hours
     }
 
     // Адрес компьютера в сети может поменяться (роутер раздаёт адреса заново),
