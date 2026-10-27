@@ -38,6 +38,7 @@ const ICONS = {
   apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3 3 15 0 18"/><path d="M12 3c-3 3-3 15 0 18"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
 };
 
 const NAV = [
@@ -45,6 +46,7 @@ const NAV = [
   ["apps.html", "Приложения", "apps"],
   ["sites.html", "Сайты", "globe"],
   ["categories.html", "Категории", "tag"],
+  ["devices.html", "Устройства", "phone"],
 ];
 
 function renderSidebar(active) {

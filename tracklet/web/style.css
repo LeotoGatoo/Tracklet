@@ -289,3 +289,6 @@ input[type="search"] {
 }
 input[type="search"]:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .row select { max-width: 190px; flex-shrink: 0; }
+
+.pair-code { font-size: 44px; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.addresses { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Устройства — Tracklet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <main class="main">
+    <header class="header">
+      <div>
+        <h1>Устройства</h1>
+        <p class="muted">Телефоны, которые присылают статистику на этот компьютер</p>
+      </div>
+      <button type="button" id="add" class="btn">Добавить устройство</button>
+    </header>
+
+    <section class="card" id="pairing" hidden>
+      <h2>Код для телефона</h2>
+      <p class="pair-code" id="pair-code"></p>
+      <p class="muted" id="pair-expires"></p>
+      <p class="muted small">Откройте Tracklet на телефоне → «Компьютер» и введите этот код. Телефон и компьютер должны быть в одной Wi-Fi сети. Если телефон не найдёт компьютер сам, введите один из адресов:</p>
+      <ul class="addresses" id="pair-addresses"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Подключённые устройства</h2>
+      <div class="rule-list" id="devices"></div>
+    </section>
+  </main>
+</div>
+<script src="common.js"></script>
+<script src="devices.js"></script>
+</body>
+</html>
