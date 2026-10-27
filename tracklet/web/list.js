@@ -82,7 +82,7 @@ async function load() {
     }));
     const total = state.items.reduce((sum, i) => sum + i.seconds, 0);
     document.getElementById("total").textContent = state.items.length
-      ? "Всего: " + fmt(total) + " · " + state.items.length + (kind === "process" ? " приложений" : " сайтов")
+      ? "Всего: " + fmt(total) + " · " + state.items.length + " " + plural(state.items.length, kind === "process" ? ["приложение", "приложения", "приложений"] : ["сайт", "сайта", "сайтов"])
       : "";
     renderPeriodHeader(view, range);
     renderList();

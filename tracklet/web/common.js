@@ -7,6 +7,15 @@ function el(tag, className, text) {
   return node;
 }
 
+// plural(5, ["сайт", "сайта", "сайтов"]) → "сайтов"
+function plural(n, forms) {
+  const n10 = n % 10;
+  const n100 = n % 100;
+  if (n10 === 1 && n100 !== 11) return forms[0];
+  if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return forms[1];
+  return forms[2];
+}
+
 function fmt(seconds) {
   const minutes = Math.round(seconds / 60);
   const h = Math.floor(minutes / 60);

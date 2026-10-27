@@ -33,6 +33,10 @@ async function assign(kind, name, categoryId) {
   await load();
 }
 
+function rulesLabel(n) {
+  return n + " " + plural(n, ["правило", "правила", "правил"]);
+}
+
 function renderCategories() {
   const list = document.getElementById("categories");
   list.replaceChildren();
@@ -51,7 +55,7 @@ function renderCategories() {
       await load();
     });
     const li = el("li");
-    li.append(dot, el("span", "name", c.name), el("span", "muted small", (counts.get(c.id) || 0) + " правил"), remove);
+    li.append(dot, el("span", "name", c.name), el("span", "muted small", rulesLabel(counts.get(c.id) || 0)), remove);
     list.append(li);
   }
 }
