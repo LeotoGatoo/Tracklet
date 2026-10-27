@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Компьютер в локальной сети отвечает по обычному HTTP, у него нет сертификата.
+     Открытый трафик разрешён, потому что адрес компьютера заранее неизвестен. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
