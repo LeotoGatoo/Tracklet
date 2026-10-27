@@ -33,7 +33,19 @@ CREATE TABLE IF NOT EXISTS devices (
     name         TEXT NOT NULL UNIQUE,
     token_hash   TEXT NOT NULL UNIQUE,
     created_at   INTEGER NOT NULL,
-    last_sync_at INTEGER
+    last_sync_at INTEGER,
+    revoked_at   INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_activity_device ON activity(device, started_at);
+
+-- понятные названия приложений Android (на телефоне процесс — это имя пакета)
+CREATE TABLE IF NOT EXISTS app_labels (
+    process TEXT PRIMARY KEY,
+    label   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);

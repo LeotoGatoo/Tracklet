@@ -15,6 +15,7 @@ pairing = Pairing()
 
 conn = db.connect(path)
 db.seed_defaults(conn)
+db.backfill_labels(conn)
 conn.close()
 
 threading.Thread(target=tracker.run, args=(path, browser), daemon=True).start()

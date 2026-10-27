@@ -11,6 +11,15 @@ CATEGORY_JOINS = (
     " LEFT JOIN categories c ON c.id = COALESCE(dc.category_id, pc.category_id)"
 )
 
+# Записи компьютера и телефонов лежат в одной таблице и различаются полем device.
+# Устройство считается телефоном, если оно есть в таблице devices (в том числе отключённое).
+SCOPES = {
+    "all": "",
+    "computer": " AND a.device NOT IN (SELECT name FROM devices)",
+    "phones": " AND a.device IN (SELECT name FROM devices)",
+}
+
+DEFAULTS_VERSION = 2
 DEFAULT_CATEGORIES = [
     ("Разработка", "#5b8def"),
     ("Учёба", "#3fb68b"),
@@ -28,6 +37,19 @@ DEFAULT_PROCESSES = {
     "spotify.exe": "Развлечения",
     "winword.exe": "Учёба",
     "powerpnt.exe": "Учёба",
+    # Android
+    "org.telegram.messenger": "Общение",
+    "com.whatsapp": "Общение",
+    "com.vkontakte.android": "Общение",
+    "com.discord": "Общение",
+    "com.google.android.gm": "Общение",
+    "com.google.android.youtube": "Развлечения",
+    "com.zhiliaoapp.musically": "Развлечения",
+    "com.instagram.android": "Развлечения",
+    "com.spotify.music": "Развлечения",
+    "ru.yandex.music": "Развлечения",
+    "com.google.android.apps.docs": "Учёба",
+    "com.duolingo": "Учёба",
 }
 DEFAULT_DOMAINS = {
     "github.com": "Разработка",
@@ -44,10 +66,28 @@ def connect(path):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA.read_text(encoding="utf-8"))
-    columns = [r["name"] for r in conn.execute("PRAGMA table_info(activity)")]
-    if "domain" not in columns:
-        conn.execute("ALTER TABLE activity ADD COLUMN domain TEXT")
+    add_missing_column(conn, "activity", "domain", "TEXT")
+    add_missing_column(conn, "devices", "revoked_at", "INTEGER")
     return conn
+
+
+def add_missing_column(conn, table, column, column_type):
+    columns = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})")]
+    if column not in columns:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
+
+
+def get_meta(conn, key, default=None):
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_meta(conn, key, value):
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, str(value)),
+    )
+    conn.commit()
 
 
 def domain_of(url):
@@ -69,9 +109,10 @@ def add_activity(conn, device, process, title, url, started_at, ended_at):
     return cur.lastrowid
 
 
-def get_activity(conn, start, end):
+def get_activity(conn, start, end, scope="all"):
     return conn.execute(
-        "SELECT * FROM activity WHERE started_at >= ? AND started_at < ? ORDER BY started_at",
+        "SELECT * FROM activity a WHERE a.started_at >= ? AND a.started_at < ?" + SCOPES[scope] +
+        " ORDER BY a.started_at",
         (start, end),
     ).fetchall()
 
@@ -127,8 +168,10 @@ def delete_domain_rule(conn, domain):
 
 def list_rules(conn):
     processes = conn.execute(
-        "SELECT pc.process AS name, c.id AS category_id, c.name AS category"
-        " FROM process_category pc JOIN categories c ON c.id = pc.category_id ORDER BY pc.process"
+        "SELECT pc.process AS name, l.label AS label, c.id AS category_id, c.name AS category"
+        " FROM process_category pc JOIN categories c ON c.id = pc.category_id"
+        " LEFT JOIN app_labels l ON l.process = pc.process"
+        " ORDER BY COALESCE(l.label, pc.process)"
     ).fetchall()
     domains = conn.execute(
         "SELECT dc.domain AS name, c.id AS category_id, c.name AS category"
@@ -137,45 +180,72 @@ def list_rules(conn):
     return {"processes": [dict(r) for r in processes], "domains": [dict(r) for r in domains]}
 
 
+# Набор по умолчанию дополняется при обновлении программы (DEFAULTS_VERSION).
+# Добавляются только правила, которых ещё нет, и только для существующих категорий,
+# поэтому правила пользователя не перезаписываются.
 def seed_defaults(conn):
-    if conn.execute("SELECT 1 FROM categories LIMIT 1").fetchone():
+    version = int(get_meta(conn, "defaults_version", 0))
+    if version >= DEFAULTS_VERSION:
         return
-    ids = {name: add_category(conn, name, color) for name, color in DEFAULT_CATEGORIES}
+    if not conn.execute("SELECT 1 FROM categories LIMIT 1").fetchone():
+        for name, color in DEFAULT_CATEGORIES:
+            add_category(conn, name, color)
+    ids = {r["name"]: r["id"] for r in list_categories(conn)}
     for process, name in DEFAULT_PROCESSES.items():
-        set_process_category(conn, process, ids[name])
+        has_rule = conn.execute("SELECT 1 FROM process_category WHERE process = ?", (process,)).fetchone()
+        if name in ids and not has_rule:
+            set_process_category(conn, process, ids[name])
     for domain, name in DEFAULT_DOMAINS.items():
-        set_domain_category(conn, domain, ids[name])
+        has_rule = conn.execute("SELECT 1 FROM domain_category WHERE domain = ?", (domain,)).fetchone()
+        if name in ids and not has_rule:
+            set_domain_category(conn, domain, ids[name])
+    set_meta(conn, "defaults_version", DEFAULTS_VERSION)
 
 
-def time_by_category(conn, start, end):
+# Данные, присланные с телефона до появления таблицы app_labels, уже содержат названия
+# в поле window_title — переносим их один раз.
+def backfill_labels(conn):
+    if get_meta(conn, "labels_backfilled"):
+        return
+    conn.execute(
+        "INSERT OR IGNORE INTO app_labels (process, label)"
+        " SELECT process, MAX(window_title) FROM activity"
+        " WHERE device IN (SELECT name FROM devices) AND window_title IS NOT NULL"
+        " GROUP BY process"
+    )
+    set_meta(conn, "labels_backfilled", 1)
+
+
+def time_by_category(conn, start, end, scope="all"):
     return conn.execute(
         "SELECT COALESCE(c.name, 'Без категории') AS category, c.color AS color,"
         "       SUM(a.ended_at - a.started_at) AS seconds"
         " FROM activity a" + CATEGORY_JOINS +
-        " WHERE a.started_at >= ? AND a.started_at < ?"
+        " WHERE a.started_at >= ? AND a.started_at < ?" + SCOPES[scope] +
         " GROUP BY category ORDER BY seconds DESC",
         (start, end),
     ).fetchall()
 
 
-def time_by_process(conn, start, end):
+def time_by_process(conn, start, end, scope="all"):
     return conn.execute(
-        "SELECT a.process AS process, c.name AS category, c.color AS color,"
+        "SELECT a.process AS process, l.label AS label, c.name AS category, c.color AS color,"
         "       SUM(a.ended_at - a.started_at) AS seconds"
         " FROM activity a"
         " LEFT JOIN process_category pc ON pc.process = a.process"
         " LEFT JOIN categories c ON c.id = pc.category_id"
-        " WHERE a.started_at >= ? AND a.started_at < ?"
+        " LEFT JOIN app_labels l ON l.process = a.process"
+        " WHERE a.started_at >= ? AND a.started_at < ?" + SCOPES[scope] +
         " GROUP BY a.process ORDER BY seconds DESC",
         (start, end),
     ).fetchall()
 
 
-def time_buckets(conn, start, end, step):
+def time_buckets(conn, start, end, step, scope="all"):
     rows = conn.execute(
         "SELECT a.started_at AS s, a.ended_at AS e, c.name AS category, c.color AS color"
         " FROM activity a" + CATEGORY_JOINS +
-        " WHERE a.started_at >= ? AND a.started_at < ?",
+        " WHERE a.started_at >= ? AND a.started_at < ?" + SCOPES[scope],
         (start, end),
     ).fetchall()
     buckets = {}
@@ -201,18 +271,30 @@ def time_buckets(conn, start, end, step):
     return result
 
 
-def time_by_domain(conn, start, end):
+def time_by_domain(conn, start, end, scope="all"):
     return conn.execute(
         "SELECT a.domain AS domain, c.name AS category, c.color AS color,"
         "       SUM(a.ended_at - a.started_at) AS seconds"
         " FROM activity a" + CATEGORY_JOINS +
-        " WHERE a.started_at >= ? AND a.started_at < ? AND a.domain IS NOT NULL"
+        " WHERE a.started_at >= ? AND a.started_at < ? AND a.domain IS NOT NULL" + SCOPES[scope] +
         " GROUP BY a.domain ORDER BY seconds DESC",
         (start, end),
     ).fetchall()
 
 
+# Если отключённое устройство подключают заново под тем же именем,
+# это то же устройство: оно получает новый токен и продолжает свою историю.
 def add_device(conn, name, token_hash, now, reserved=()):
+    revoked = conn.execute(
+        "SELECT id FROM devices WHERE name = ? AND revoked_at IS NOT NULL", (name,)
+    ).fetchone()
+    if revoked:
+        conn.execute(
+            "UPDATE devices SET token_hash = ?, revoked_at = NULL WHERE id = ?", (token_hash, revoked["id"])
+        )
+        conn.commit()
+        return revoked["id"], name
+
     taken = {r["name"] for r in conn.execute("SELECT name FROM devices")} | set(reserved)
     unique, n = name, 2
     while unique in taken:
@@ -227,17 +309,23 @@ def add_device(conn, name, token_hash, now, reserved=()):
 
 
 def device_by_token_hash(conn, token_hash):
-    return conn.execute("SELECT * FROM devices WHERE token_hash = ?", (token_hash,)).fetchone()
+    return conn.execute(
+        "SELECT * FROM devices WHERE token_hash = ? AND revoked_at IS NULL", (token_hash,)
+    ).fetchone()
 
 
 def list_devices(conn):
     return conn.execute(
-        "SELECT id, name, created_at, last_sync_at FROM devices ORDER BY created_at"
+        "SELECT id, name, created_at, last_sync_at FROM devices WHERE revoked_at IS NULL ORDER BY created_at"
     ).fetchall()
 
 
-def delete_device(conn, device_id):
-    cur = conn.execute("DELETE FROM devices WHERE id = ?", (device_id,))
+# Устройство не удаляется, а помечается отключённым: его токен перестаёт действовать,
+# а уже полученная статистика по-прежнему считается статистикой телефона.
+def revoke_device(conn, device_id, now):
+    cur = conn.execute(
+        "UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", (now, device_id)
+    )
     conn.commit()
     return cur.rowcount > 0
 
@@ -255,5 +343,10 @@ def save_hourly_usage(conn, device, hours, now):
                     "INSERT INTO activity (device, process, window_title, url, domain, started_at, ended_at)"
                     " VALUES (?, ?, ?, NULL, NULL, ?, ?)",
                     (device["name"], app["package"], app["label"], hour["start"], hour["start"] + app["seconds"]),
+                )
+                conn.execute(
+                    "INSERT INTO app_labels (process, label) VALUES (?, ?)"
+                    " ON CONFLICT(process) DO UPDATE SET label = excluded.label",
+                    (app["package"], app["label"]),
                 )
         conn.execute("UPDATE devices SET last_sync_at = ? WHERE id = ?", (now, device["id"]))

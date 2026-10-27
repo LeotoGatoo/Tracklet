@@ -1,7 +1,8 @@
 import sqlite3
+import time
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -11,6 +12,7 @@ from tracklet.sync import SYNC_PORT, Pairing, local_addresses
 
 WEB_DIR = Path(__file__).with_name("web")
 STEPS = {"hour": 3600, "day": 86400}
+DeviceScope = Query("all", pattern="^(all|computer|phones)$")
 
 
 class CategoryIn(BaseModel):
@@ -39,22 +41,22 @@ def create_app(db_path, browser=None, pairing=None):
             conn.close()
 
     @app.get("/api/activity")
-    def activity(start: int, end: int, conn=Depends(get_conn)):
-        return [dict(r) for r in db.get_activity(conn, start, end)]
+    def activity(start: int, end: int, device: str = DeviceScope, conn=Depends(get_conn)):
+        return [dict(r) for r in db.get_activity(conn, start, end, device)]
 
     @app.get("/api/summary")
-    def summary(start: int, end: int, conn=Depends(get_conn)):
+    def summary(start: int, end: int, device: str = DeviceScope, conn=Depends(get_conn)):
         return {
-            "by_category": [dict(r) for r in db.time_by_category(conn, start, end)],
-            "by_process": [dict(r) for r in db.time_by_process(conn, start, end)],
-            "by_domain": [dict(r) for r in db.time_by_domain(conn, start, end)],
+            "by_category": [dict(r) for r in db.time_by_category(conn, start, end, device)],
+            "by_process": [dict(r) for r in db.time_by_process(conn, start, end, device)],
+            "by_domain": [dict(r) for r in db.time_by_domain(conn, start, end, device)],
         }
 
     @app.get("/api/buckets")
-    def buckets(start: int, end: int, by: str = "hour", conn=Depends(get_conn)):
+    def buckets(start: int, end: int, by: str = "hour", device: str = DeviceScope, conn=Depends(get_conn)):
         if by not in STEPS:
             raise HTTPException(400, "by must be hour or day")
-        return db.time_buckets(conn, start, end, STEPS[by])
+        return db.time_buckets(conn, start, end, STEPS[by], device)
 
     @app.get("/api/categories")
     def categories(conn=Depends(get_conn)):
@@ -114,7 +116,7 @@ def create_app(db_path, browser=None, pairing=None):
 
     @app.delete("/api/devices/{device_id}", status_code=204)
     def delete_device(device_id: int, conn=Depends(get_conn)):
-        if not db.delete_device(conn, device_id):
+        if not db.revoke_device(conn, device_id, int(time.time())):
             raise HTTPException(404, "device not found")
 
     @app.post("/api/browser/tab", status_code=204)
