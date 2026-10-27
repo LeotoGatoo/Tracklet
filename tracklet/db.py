@@ -62,7 +62,9 @@ DEFAULT_DOMAINS = {
 
 
 def connect(path):
-    conn = sqlite3.connect(path)
+    # FastAPI может открыть соединение в одном потоке, а выполнить запрос в другом.
+    # Одно соединение используется только одним запросом и по очереди, поэтому проверку потока отключаем.
+    conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA.read_text(encoding="utf-8"))

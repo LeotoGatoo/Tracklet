@@ -86,3 +86,21 @@ def test_time_buckets_split_across_hours(conn):
     result = db.time_buckets(conn, 0, 7200, 3600)
     assert [(b["index"], b["seconds"]) for b in result] == [(0, 600), (1, 660)]
     assert result[1]["category"] == "Разработка"
+
+
+def test_connection_can_be_used_from_another_thread(tmp_path):
+    import threading
+
+    conn = db.connect(tmp_path / "t.db")
+    errors = []
+
+    def use():
+        try:
+            db.list_categories(conn)
+        except Exception as e:
+            errors.append(e)
+
+    thread = threading.Thread(target=use)
+    thread.start()
+    thread.join()
+    assert errors == []
