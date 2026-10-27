@@ -10,6 +10,10 @@ import android.os.Process
 
 const val HOUR_MS = 3_600_000L
 
+// Сколько читать событий до начала интервала: приложение, открытое раньше start
+// и ещё открытое, иначе потеряло бы время до первого события после start.
+private const val LOOKBACK_MS = 6 * HOUR_MS
+
 data class AppUsage(val packageName: String, val label: String, val millis: Long)
 
 private data class Interval(val packageName: String, val from: Long, val to: Long)
@@ -30,17 +34,6 @@ class UsageReader(private val context: Context) {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    fun foregroundTime(start: Long, end: Long): List<AppUsage> {
-        val total = HashMap<String, Long>()
-        for (i in intervals(start, end)) {
-            total.merge(i.packageName, i.to - i.from, Long::plus)
-        }
-        return total
-            .filter { it.value >= 1000 }
-            .map { (pkg, millis) -> AppUsage(pkg, labelOf(pkg), millis) }
-            .sortedByDescending { it.millis }
-    }
-
     // Время по часам: ключ — начало часа. Часы без использования тоже попадают в результат
     // с пустым списком, чтобы компьютер при повторной отправке удалил устаревшие записи.
     fun hourlyUsage(start: Long, end: Long): Map<Long, List<AppUsage>> {
@@ -50,8 +43,8 @@ class UsageReader(private val context: Context) {
             perHour[hour] = HashMap()
             hour += HOUR_MS
         }
-        for (i in intervals(start, end)) {
-            var t = i.from
+        for (i in intervals(start - LOOKBACK_MS, end)) {
+            var t = maxOf(i.from, start)
             while (t < i.to) {
                 val hourStart = t / HOUR_MS * HOUR_MS
                 val pieceEnd = minOf(i.to, hourStart + HOUR_MS)
