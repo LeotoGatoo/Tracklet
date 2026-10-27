@@ -33,6 +33,11 @@ async function api(url, method, body) {
 
 const getJson = (url) => api(url);
 
+// у приложений Android процесс — это имя пакета, показываем название, если оно известно
+function appName(item) {
+  return item.label || item.process;
+}
+
 const ICONS = {
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
   apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -132,4 +137,15 @@ function bindPeriodControls(view, onChange) {
     onChange();
   });
   document.getElementById("refresh").addEventListener("click", onChange);
+  document.getElementById("device-filter").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-device]");
+    if (!btn) return;
+    view.device = btn.dataset.device;
+    for (const b of document.querySelectorAll("#device-filter button")) b.classList.toggle("on", b === btn);
+    onChange();
+  });
+}
+
+function rangeQuery(view, range) {
+  return "start=" + range.from + "&end=" + range.to + "&device=" + view.device;
 }

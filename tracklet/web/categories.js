@@ -60,8 +60,8 @@ function renderUnassigned() {
   const box = document.getElementById("unassigned");
   box.replaceChildren();
   const items = [
-    ...state.summary.by_process.filter((p) => !p.category).map((p) => ({ kind: "process", name: p.process, seconds: p.seconds })),
-    ...state.summary.by_domain.filter((d) => !d.category).map((d) => ({ kind: "domain", name: d.domain, seconds: d.seconds })),
+    ...state.summary.by_process.filter((p) => !p.category).map((p) => ({ kind: "process", name: p.process, title: appName(p), seconds: p.seconds })),
+    ...state.summary.by_domain.filter((d) => !d.category).map((d) => ({ kind: "domain", name: d.domain, title: d.domain, seconds: d.seconds })),
   ].sort((a, b) => b.seconds - a.seconds);
 
   if (!items.length) {
@@ -71,7 +71,7 @@ function renderUnassigned() {
   for (const item of items.slice(0, 8)) {
     const row = el("div", "rule-row");
     const label = el("div", "rule-label");
-    label.append(el("span", "row-name", item.name), el("span", "muted small", (item.kind === "process" ? "приложение" : "сайт") + " · " + fmt(item.seconds)));
+    label.append(el("span", "row-name", item.title), el("span", "muted small", (item.kind === "process" ? "приложение" : "сайт") + " · " + fmt(item.seconds)));
     row.append(label, categorySelect(null, "Выбрать категорию", (id) => assign(item.kind, item.name, id)));
     box.append(row);
   }
@@ -92,7 +92,9 @@ function renderRules(containerId, kind, rules) {
       await load();
     });
     const row = el("div", "rule-row");
-    row.append(el("span", "row-name", r.name), categorySelect(r.category_id, null, (id) => assign(kind, r.name, id)), remove);
+    const name = el("span", "row-name", r.label || r.name);
+    if (r.label) name.title = r.name;
+    row.append(name, categorySelect(r.category_id, null, (id) => assign(kind, r.name, id)), remove);
     box.append(row);
   }
 }

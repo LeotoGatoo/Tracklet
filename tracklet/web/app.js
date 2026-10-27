@@ -1,6 +1,6 @@
 const REFRESH_MS = 60000;
 
-const view = { period: "day", offset: 0 };
+const view = { period: "day", offset: 0, device: "all" };
 
 function renderCategories(items) {
   const total = items.reduce((sum, c) => sum + c.seconds, 0);
@@ -75,7 +75,7 @@ function renderBuckets(items, range) {
   peak.textContent = "Пик активности: " + where + ", " + fmt(top.seconds);
 }
 
-function renderRows(containerId, items, nameKey) {
+function renderRows(containerId, items, nameOf) {
   const box = document.getElementById(containerId);
   box.replaceChildren();
   if (!items.length) {
@@ -85,7 +85,7 @@ function renderRows(containerId, items, nameKey) {
   const top = items[0].seconds;
   for (const item of items.slice(0, 6)) {
     const color = item.color || NO_CATEGORY_COLOR;
-    const name = item[nameKey];
+    const name = nameOf(item);
 
     const avatar = el("div", "avatar", name[0]);
     avatar.style.color = color;
@@ -110,7 +110,7 @@ function renderRows(containerId, items, nameKey) {
 async function load() {
   const range = periodRange(view.period, view.offset);
   const by = view.period === "day" ? "hour" : "day";
-  const query = "start=" + range.from + "&end=" + range.to;
+  const query = rangeQuery(view, range);
   const btn = document.getElementById("refresh");
   btn.classList.add("loading");
   try {
@@ -122,8 +122,8 @@ async function load() {
     document.getElementById("buckets-title").textContent = view.period === "day" ? "Активность по часам" : "Активность по дням";
     renderCategories(summary.by_category);
     renderBuckets(buckets, range);
-    renderRows("apps", summary.by_process, "process");
-    renderRows("sites", summary.by_domain, "domain");
+    renderRows("apps", summary.by_process, appName);
+    renderRows("sites", summary.by_domain, (d) => d.domain);
   } catch (e) {
     console.error(e);
   } finally {

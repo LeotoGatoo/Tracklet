@@ -1,5 +1,5 @@
 const kind = document.body.dataset.kind;
-const view = { period: "day", offset: 0 };
+const view = { period: "day", offset: 0, device: "all" };
 const state = { categories: [], items: [] };
 
 function ruleUrl(name) {
@@ -26,7 +26,7 @@ function renderList() {
   const box = document.getElementById("list");
   box.replaceChildren();
   const query = document.getElementById("search").value.trim().toLowerCase();
-  const items = state.items.filter((i) => i.name.toLowerCase().includes(query));
+  const items = state.items.filter((i) => (i.title + " " + i.name).toLowerCase().includes(query));
   if (!items.length) {
     box.append(el("p", "empty", query ? "Ничего не найдено" : "Пока нет данных"));
     return;
@@ -35,7 +35,7 @@ function renderList() {
   for (const item of items) {
     const color = item.color || NO_CATEGORY_COLOR;
 
-    const avatar = el("div", "avatar", item.name[0]);
+    const avatar = el("div", "avatar", item.title[0]);
     avatar.style.color = color;
 
     const fill = el("div", "meter-fill");
@@ -45,7 +45,9 @@ function renderList() {
     meter.append(fill);
 
     const head = el("div", "row-head");
-    head.append(el("span", "row-name", item.name), el("span", "row-time", fmt(item.seconds)));
+    const title = el("span", "row-name", item.title);
+    if (item.title !== item.name) title.title = item.name;
+    head.append(title, el("span", "row-time", fmt(item.seconds)));
     const body = el("div", "row-body");
     body.append(head, meter);
 
@@ -67,11 +69,17 @@ async function load() {
   try {
     const [categories, summary] = await Promise.all([
       getJson("/api/categories"),
-      getJson("/api/summary?start=" + range.from + "&end=" + range.to),
+      getJson("/api/summary?" + rangeQuery(view, range)),
     ]);
     state.categories = categories;
     const source = kind === "process" ? summary.by_process : summary.by_domain;
-    state.items = source.map((r) => ({ name: r[kind], category: r.category, color: r.color, seconds: r.seconds }));
+    state.items = source.map((r) => ({
+      name: r[kind],
+      title: kind === "process" ? appName(r) : r.domain,
+      category: r.category,
+      color: r.color,
+      seconds: r.seconds,
+    }));
     const total = state.items.reduce((sum, i) => sum + i.seconds, 0);
     document.getElementById("total").textContent = state.items.length
       ? "Всего: " + fmt(total) + " · " + state.items.length + (kind === "process" ? " приложений" : " сайтов")
