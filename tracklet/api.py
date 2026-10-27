@@ -123,6 +123,11 @@ def create_app(db_path, browser=None, pairing=None):
     def browser_tab(body: TabIn):
         browser.set(body.url)
 
+    # окно расширения показывает, что Tracklet запущен и какой адрес он получил
+    @app.get("/api/browser/status")
+    def browser_status():
+        return {"app": "tracklet", "url": browser.get()}
+
     app.mount("/", StaticFiles(directory=WEB_DIR, html=True))
     return app
 

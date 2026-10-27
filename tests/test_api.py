@@ -88,3 +88,10 @@ def test_delete_category_removes_its_rules(client):
 def test_static_pages_are_served(client):
     for path in ("/apps.html", "/sites.html", "/devices.html", "/devices.js", "/categories.html", "/common.js", "/list.js", "/categories.js", "/app.js", "/style.css"):
         assert client.get(path).status_code == 200
+
+
+def test_browser_status_shows_received_url(tmp_path):
+    c = TestClient(create_app(tmp_path / "s.db"))
+    assert c.get("/api/browser/status").json() == {"app": "tracklet", "url": None}
+    c.post("/api/browser/tab", json={"url": "https://github.com/x?token=1"})
+    assert c.get("/api/browser/status").json()["url"] == "https://github.com/x"
