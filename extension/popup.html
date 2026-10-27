@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #1b1f27;
+    --muted: #667085;
+    --track: #eceef3;
+    --ok: #2f9e6f;
+    --off: #c4504f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1a1d26; --text: #e9ebf1; --muted: #9aa3b5; --track: #272b36; --ok: #46c08b; --off: #e07a78; }
+  }
+  body {
+    margin: 0;
+    width: 300px;
+    padding: 16px;
+    box-sizing: border-box;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px "Segoe UI", system-ui, sans-serif;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+  .brand img { width: 24px; height: 24px; }
+  .status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .ok .dot { background: var(--ok); }
+  .off .dot { background: var(--off); }
+  p { margin: 8px 0 0; color: var(--muted); line-height: 1.4; }
+  .url { margin-top: 12px; padding: 8px 10px; border-radius: 8px; background: var(--track); word-break: break-all; font-size: 12px; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+  <div class="brand"><img src="icons/icon48.png" alt="">Tracklet</div>
+  <div class="status" id="status"><span class="dot"></span><span id="status-text">Проверяем…</span></div>
+  <p id="hint"></p>
+  <div class="url" id="url" hidden></div>
+  <script src="tab.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
