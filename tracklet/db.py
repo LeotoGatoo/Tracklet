@@ -2,13 +2,21 @@ import sqlite3
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from tracklet.defaults import DEFAULT_CATEGORIES, DEFAULTS_VERSION, DOMAIN_RULES, PROCESS_RULES
+
 SCHEMA = Path(__file__).with_name("schema.sql")
 
-# приоритет: правило для домена, затем правило для процесса
+# Приоритет: правило для домена, затем правило для процесса.
+# Правило домена действует и на поддомены; из подходящих берётся самое длинное, то есть самое точное:
+# для «mail.google.com» правило «mail.google.com» важнее правила «google.com».
+DOMAIN_CATEGORY = (
+    "(SELECT dc.category_id FROM domain_category dc"
+    " WHERE a.domain = dc.domain OR a.domain LIKE '%.' || dc.domain"
+    " ORDER BY LENGTH(dc.domain) DESC LIMIT 1)"
+)
 CATEGORY_JOINS = (
-    " LEFT JOIN domain_category dc ON dc.domain = a.domain"
     " LEFT JOIN process_category pc ON pc.process = a.process"
-    " LEFT JOIN categories c ON c.id = COALESCE(dc.category_id, pc.category_id)"
+    " LEFT JOIN categories c ON c.id = COALESCE(" + DOMAIN_CATEGORY + ", pc.category_id)"
 )
 
 # Записи компьютера и телефонов лежат в одной таблице и различаются полем device.
@@ -18,48 +26,6 @@ SCOPES = {
     "computer": " AND a.device NOT IN (SELECT name FROM devices)",
     "phones": " AND a.device IN (SELECT name FROM devices)",
 }
-
-DEFAULTS_VERSION = 2
-DEFAULT_CATEGORIES = [
-    ("Разработка", "#5b8def"),
-    ("Учёба", "#3fb68b"),
-    ("Общение", "#e8a33d"),
-    ("Развлечения", "#d9647a"),
-    ("Прочее", "#8a94a6"),
-]
-DEFAULT_PROCESSES = {
-    "code.exe": "Разработка",
-    "pycharm64.exe": "Разработка",
-    "windowsterminal.exe": "Разработка",
-    "telegram.exe": "Общение",
-    "discord.exe": "Общение",
-    "steam.exe": "Развлечения",
-    "spotify.exe": "Развлечения",
-    "winword.exe": "Учёба",
-    "powerpnt.exe": "Учёба",
-    # Android
-    "org.telegram.messenger": "Общение",
-    "com.whatsapp": "Общение",
-    "com.vkontakte.android": "Общение",
-    "com.discord": "Общение",
-    "com.google.android.gm": "Общение",
-    "com.google.android.youtube": "Развлечения",
-    "com.zhiliaoapp.musically": "Развлечения",
-    "com.instagram.android": "Развлечения",
-    "com.spotify.music": "Развлечения",
-    "ru.yandex.music": "Развлечения",
-    "com.google.android.apps.docs": "Учёба",
-    "com.duolingo": "Учёба",
-}
-DEFAULT_DOMAINS = {
-    "github.com": "Разработка",
-    "stackoverflow.com": "Разработка",
-    "youtube.com": "Развлечения",
-    "twitch.tv": "Развлечения",
-    "web.telegram.org": "Общение",
-    "wikipedia.org": "Учёба",
-}
-
 
 def connect(path):
     # FastAPI может открыть соединение в одном потоке, а выполнить запрос в другом.
@@ -182,25 +148,34 @@ def list_rules(conn):
     return {"processes": [dict(r) for r in processes], "domains": [dict(r) for r in domains]}
 
 
-# Набор по умолчанию дополняется при обновлении программы (DEFAULTS_VERSION).
-# Добавляются только правила, которых ещё нет, и только для существующих категорий,
-# поэтому правила пользователя не перезаписываются.
+# Набор по умолчанию (tracklet/defaults.py) применяется по версиям: в новой базе — целиком,
+# при обновлении — только то, что появилось после уже применённой версии.
 def seed_defaults(conn):
     version = int(get_meta(conn, "defaults_version", 0))
     if version >= DEFAULTS_VERSION:
         return
-    if not conn.execute("SELECT 1 FROM categories LIMIT 1").fetchone():
-        for name, color in DEFAULT_CATEGORIES:
+    fresh = not conn.execute("SELECT 1 FROM categories LIMIT 1").fetchone()
+    existing = {r["name"] for r in list_categories(conn)}
+    for name, color, since in DEFAULT_CATEGORIES:
+        # базовые категории создаются только в новой базе: в старой пользователь мог их удалить
+        if name not in existing and (fresh or since > max(version, 1)):
             add_category(conn, name, color)
+
     ids = {r["name"]: r["id"] for r in list_categories(conn)}
-    for process, name in DEFAULT_PROCESSES.items():
-        has_rule = conn.execute("SELECT 1 FROM process_category WHERE process = ?", (process,)).fetchone()
-        if name in ids and not has_rule:
-            set_process_category(conn, process, ids[name])
-    for domain, name in DEFAULT_DOMAINS.items():
-        has_rule = conn.execute("SELECT 1 FROM domain_category WHERE domain = ?", (domain,)).fetchone()
-        if name in ids and not has_rule:
-            set_domain_category(conn, domain, ids[name])
+    for since in sorted(PROCESS_RULES):
+        if since <= version:
+            continue
+        for process, name in PROCESS_RULES[since].items():
+            has_rule = conn.execute("SELECT 1 FROM process_category WHERE process = ?", (process,)).fetchone()
+            if name in ids and not has_rule:
+                set_process_category(conn, process, ids[name])
+    for since in sorted(DOMAIN_RULES):
+        if since <= version:
+            continue
+        for domain, name in DOMAIN_RULES[since].items():
+            has_rule = conn.execute("SELECT 1 FROM domain_category WHERE domain = ?", (domain,)).fetchone()
+            if name in ids and not has_rule:
+                set_domain_category(conn, domain, ids[name])
     set_meta(conn, "defaults_version", DEFAULTS_VERSION)
 
 
