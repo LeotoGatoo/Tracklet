@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Начало работы — Tracklet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <main class="main">
+    <header class="header">
+      <div>
+        <h1>Начало работы</h1>
+        <p class="muted">Tracklet уже считает время на этом компьютере. Осталось подключить браузер и телефон.</p>
+      </div>
+    </header>
+
+    <section class="card step" id="step-extension">
+      <div class="step-head">
+        <span class="step-mark" aria-hidden="true">1</span>
+        <h2>Сайты в браузере</h2>
+        <span class="step-done" hidden>Подключено</span>
+      </div>
+      <p>Чтобы Tracklet видел, на каких сайтах проходит время, установите расширение Tracklet для Chrome или Edge.
+        Адреса страниц передаются только на этот компьютер.</p>
+      <p class="muted small" id="extension-how">Пока расширение не опубликовано в магазине: откройте <code>chrome://extensions</code>,
+        включите «Режим разработчика», нажмите «Загрузить распакованное расширение» и выберите папку <code>extension</code> из проекта.</p>
+    </section>
+
+    <section class="card step" id="step-phone">
+      <div class="step-head">
+        <span class="step-mark" aria-hidden="true">2</span>
+        <h2>Приложение на телефоне</h2>
+        <span class="step-done" hidden>Подключено</span>
+      </div>
+      <div class="qr-row" id="phone-download">
+        <img class="qr" id="qr" alt="QR-код для скачивания приложения">
+        <div class="qr-text">
+          <p>Отсканируйте код камерой Android-телефона — откроется загрузка приложения Tracklet. Телефон должен быть в той же Wi-Fi сети.</p>
+          <p class="muted small">Android спросит, разрешить ли установку приложений из браузера, — разрешите для этого раза.</p>
+          <p class="muted small">Если загрузка не открывается, наберите в браузере телефона:</p>
+          <ul class="addresses" id="download-links"></ul>
+        </div>
+      </div>
+      <p class="muted" id="no-apk" hidden>Файла приложения для телефона нет в этой установке.</p>
+    </section>
+
+    <section class="card step" id="step-pair">
+      <div class="step-head">
+        <span class="step-mark" aria-hidden="true">3</span>
+        <h2>Подключение телефона</h2>
+        <span class="step-done" hidden>Подключено</span>
+      </div>
+      <p>Откройте Tracklet на телефоне, выберите вкладку «Компьютер» и введите код, который покажет этот компьютер.</p>
+      <div class="inline-form">
+        <a class="btn" href="devices.html#add">Показать код</a>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="common.js"></script>
+<script src="start.js"></script>
+</body>
+</html>

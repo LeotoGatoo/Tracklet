@@ -60,3 +60,5 @@ setInterval(() => loadDevices().catch(console.error), 5000);
 renderSidebar("devices.html");
 document.getElementById("add").addEventListener("click", showPairingCode);
 loadDevices().catch(console.error);
+// со страницы «Начало работы» сюда переходят за кодом — показываем его сразу
+if (location.hash === "#add") showPairingCode().catch(console.error);

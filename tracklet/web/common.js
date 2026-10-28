@@ -65,6 +65,7 @@ const ICONS = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3 3 15 0 18"/><path d="M12 3c-3 3-3 15 0 18"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
   phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
 };
 
 const NAV = [
@@ -73,6 +74,7 @@ const NAV = [
   ["sites.html", "Сайты", "globe"],
   ["categories.html", "Категории", "tag"],
   ["devices.html", "Устройства", "phone"],
+  ["start.html", "Начало работы", "flag"],
 ];
 
 function renderSidebar(active) {
