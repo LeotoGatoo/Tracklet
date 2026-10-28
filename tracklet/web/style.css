@@ -308,3 +308,4 @@ input[type="file"]::file-selector-button {
   color: var(--text);
   cursor: pointer;
 }
+.avatar img { width: 26px; height: 26px; }

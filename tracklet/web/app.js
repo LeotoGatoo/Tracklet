@@ -75,7 +75,7 @@ function renderBuckets(items, range) {
   peak.textContent = "Пик активности: " + where + ", " + fmt(top.seconds);
 }
 
-function renderRows(containerId, items, nameOf) {
+function renderRows(containerId, items, kind, keyOf, nameOf) {
   const box = document.getElementById(containerId);
   box.replaceChildren();
   if (!items.length) {
@@ -87,8 +87,6 @@ function renderRows(containerId, items, nameOf) {
     const color = item.color || NO_CATEGORY_COLOR;
     const name = nameOf(item);
 
-    const avatar = el("div", "avatar", name[0]);
-    avatar.style.color = color;
 
     const fill = el("div", "meter-fill");
     fill.style.width = Math.round((item.seconds / top) * 100) + "%";
@@ -102,7 +100,7 @@ function renderRows(containerId, items, nameOf) {
     body.append(head, meter);
 
     const row = el("div", "row");
-    row.append(avatar, body);
+    row.append(avatar(kind, keyOf(item), name, color), body);
     box.append(row);
   }
 }
@@ -122,8 +120,8 @@ async function load() {
     document.getElementById("buckets-title").textContent = view.period === "day" ? "Активность по часам" : "Активность по дням";
     renderCategories(summary.by_category);
     renderBuckets(buckets, range);
-    renderRows("apps", summary.by_process, appName);
-    renderRows("sites", summary.by_domain, (d) => d.domain);
+    renderRows("apps", summary.by_process, "process", (p) => p.process, appName);
+    renderRows("sites", summary.by_domain, "domain", (d) => d.domain, (d) => d.domain);
   } catch (e) {
     console.error(e);
   } finally {

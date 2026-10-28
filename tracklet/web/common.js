@@ -42,6 +42,18 @@ async function api(url, method, body) {
 
 const getJson = (url) => api(url);
 
+// Квадратик с первой буквой; если у компьютера есть значок программы или сайта, буква заменяется на него.
+// Картинка вставляется только после загрузки, поэтому при отсутствии значка не видно «битой» иконки.
+function avatar(kind, key, title, color) {
+  const box = el("div", "avatar", title[0]);
+  box.style.color = color;
+  const img = new Image();
+  img.alt = "";
+  img.onload = () => box.replaceChildren(img);
+  img.src = "/api/icons/" + kind + "/" + encodeURIComponent(key);
+  return box;
+}
+
 // у приложений Android процесс — это имя пакета, показываем название, если оно известно
 function appName(item) {
   return item.label || item.process;

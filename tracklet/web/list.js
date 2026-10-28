@@ -35,8 +35,6 @@ function renderList() {
   for (const item of items) {
     const color = item.color || NO_CATEGORY_COLOR;
 
-    const avatar = el("div", "avatar", item.title[0]);
-    avatar.style.color = color;
 
     const fill = el("div", "meter-fill");
     fill.style.width = Math.round((item.seconds / top) * 100) + "%";
@@ -57,7 +55,7 @@ function renderList() {
     });
 
     const row = el("div", "row");
-    row.append(avatar, body, select);
+    row.append(avatar(kind, item.name, item.title, color), body, select);
     box.append(row);
   }
 }
