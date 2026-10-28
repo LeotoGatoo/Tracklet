@@ -1,4 +1,4 @@
-﻿# local config
+# local config
 CLAUDE.md
 .claude/
 diploma/
@@ -24,6 +24,9 @@ node_modules/
 dist/
 
 # android
+*.jks
+*.keystore
+keystore.properties
 .gradle/
 build/
 local.properties
