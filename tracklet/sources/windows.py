@@ -18,7 +18,15 @@ class LASTINPUTINFO(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 
 
-def _process_name(pid):
+# имя процесса → полный путь к .exe; нужен, чтобы достать значок программы
+paths = {}
+
+
+def path_of(process):
+    return paths.get(process)
+
+
+def _process_path(pid):
     handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
     if not handle:
         return None
@@ -27,7 +35,7 @@ def _process_name(pid):
         size = wintypes.DWORD(len(buf))
         if not kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
             return None
-        return os.path.basename(buf.value).lower()
+        return buf.value
     finally:
         kernel32.CloseHandle(handle)
 
@@ -38,9 +46,11 @@ def active_window():
         return None
     pid = wintypes.DWORD()
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    process = _process_name(pid.value)
-    if process is None:
+    path = _process_path(pid.value)
+    if path is None:
         return None
+    process = os.path.basename(path).lower()
+    paths[process] = path
     length = user32.GetWindowTextLengthW(hwnd)
     buf = ctypes.create_unicode_buffer(length + 1)
     user32.GetWindowTextW(hwnd, buf, length + 1)

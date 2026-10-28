@@ -3,7 +3,7 @@ import sys
 import threading
 import time
 
-from tracklet import db
+from tracklet import db, icons
 from tracklet.browser import BROWSER_PROCESSES, BrowserState
 
 IDLE_LIMIT = 120
@@ -52,6 +52,20 @@ class Tracker:
         self.started = now
 
 
+# Значок программы достаётся из её .exe один раз, когда программа впервые попала в учёт.
+def save_program_icon(conn, source, process):
+    path_of = getattr(source, "path_of", None)
+    path = path_of(process) if path_of else None
+    if not path or db.get_icon(conn, "process", process):
+        return
+    try:
+        png = icons.exe_icon(path)
+    except (OSError, ValueError):
+        png = None
+    if png:
+        db.save_icon(conn, "process", process, png)
+
+
 def load_source():
     if sys.platform == "win32":
         from tracklet.sources import windows
@@ -65,13 +79,18 @@ def run(db_path, browser=None, stop=None, paused=None, source=None, interval=1.0
     stop = stop or threading.Event()
     paused = paused or threading.Event()
     conn = db.connect(db_path)
-    tracker = Tracker(conn, source or load_source(), socket.gethostname(), browser=browser)
+    source = source or load_source()
+    tracker = Tracker(conn, source, socket.gethostname(), browser=browser)
+    checked = set()
     while not stop.is_set():
         now = time.time()
         if paused.is_set():
             tracker.stop(now)
         else:
             tracker.tick(now)
+            if tracker.current and tracker.current[0] not in checked:
+                checked.add(tracker.current[0])
+                save_program_icon(conn, source, tracker.current[0])
         stop.wait(interval)
     tracker.stop(time.time())
     conn.close()
