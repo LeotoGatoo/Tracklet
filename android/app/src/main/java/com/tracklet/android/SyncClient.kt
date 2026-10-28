@@ -1,12 +1,14 @@
 package com.tracklet.android
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.Proxy
 import java.net.SocketTimeoutException
 import java.net.URL
 
@@ -50,7 +52,7 @@ object SyncClient {
 
     fun pair(host: String, port: Int, code: String, name: String, clientId: String): PairResult {
         val body = JSONObject().put("code", code).put("name", name).put("client_id", clientId)
-        val reply = JSONObject(request("POST", host, port, "/sync/pair", null, body))
+        val reply = parse(request("POST", host, port, "/sync/pair", null, body))
         return PairResult(reply.getString("token"), reply.getString("name"))
     }
 
@@ -69,7 +71,7 @@ object SyncClient {
             }
             list.put(JSONObject().put("start", hourStart / 1000).put("apps", appList))
         }
-        val reply = JSONObject(request("POST", host, port, "/sync/usage", token, JSONObject().put("hours", list)))
+        val reply = parse(request("POST", host, port, "/sync/usage", token, JSONObject().put("hours", list)))
         val missing = reply.optJSONArray("missing_icons") ?: return emptyList()
         return List(missing.length()) { missing.getString(it) }
     }
@@ -80,8 +82,16 @@ object SyncClient {
         request("POST", host, port, "/sync/icons", token, JSONObject().put("icons", body))
     }
 
+    // Вместо компьютера может ответить что-то другое — например, страница входа в гостевой Wi-Fi.
+    private fun parse(text: String): JSONObject = try {
+        JSONObject(text)
+    } catch (e: JSONException) {
+        throw SyncException("По этому адресу отвечает не Tracklet")
+    }
+
     private fun request(method: String, host: String, port: Int, path: String, token: String?, body: JSONObject?): String {
-        val connection = URL("http", host, port, path).openConnection() as HttpURLConnection
+        // Компьютер в своей сети — всегда напрямую: через системный прокси статистика ушла бы чужому серверу.
+        val connection = URL("http", host, port, path).openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
             connection.requestMethod = method
             connection.connectTimeout = 3000
