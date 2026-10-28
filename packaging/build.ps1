@@ -1,7 +1,13 @@
 # Сборка установщика: powershell -ExecutionPolicy Bypass -File packaging\build.ps1
-# Нужны: Python с зависимостями из requirements.txt, PyInstaller, Inno Setup 6.
+# Нужны: Python с зависимостями из requirements.txt, PyInstaller, Inno Setup 6, Android SDK и ключ подписи.
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot
+
+# приложение для телефона: release-сборка, подписанная ключом из android\keystore.properties
+if (-not $env:JAVA_HOME) { $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr" }
+Push-Location "$root\android"
+.\gradlew.bat assembleRelease
+Pop-Location
 
 python -m PyInstaller "$root\packaging\tracklet.spec" --noconfirm --distpath "$root\dist" --workpath "$root\build\pyinstaller"
 

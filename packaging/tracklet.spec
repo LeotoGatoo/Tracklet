@@ -17,12 +17,21 @@ draw.rounded_rectangle((12, 12, 244, 244), radius=60, fill="#3b6fe0")
 draw.ellipse((80, 80, 176, 176), outline="white", width=24)
 image.save(icon_path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
+# приложение для телефона раздаётся компьютером по QR-коду, поэтому входит в установщик
+apk = ROOT / "android" / "app" / "build" / "outputs" / "apk" / "release" / "app-release.apk"
+if not apk.exists():
+    raise SystemExit("нет release-сборки APK — сначала соберите android (gradlew assembleRelease)")
+apk_dir = BUILD / "apk"
+apk_dir.mkdir(exist_ok=True)
+(apk_dir / "tracklet.apk").write_bytes(apk.read_bytes())
+
 a = Analysis(
     [str(ROOT / "Tracklet.pyw")],
     pathex=[str(ROOT)],
     datas=[
         (str(ROOT / "tracklet" / "schema.sql"), "tracklet"),
         (str(ROOT / "tracklet" / "web"), "tracklet/web"),
+        (str(apk_dir / "tracklet.apk"), "tracklet/apk"),
     ],
     # uvicorn и pystray выбирают свои модули во время работы, сборщик их сам не находит
     hiddenimports=collect_submodules("uvicorn") + ["pystray._win32"],
