@@ -22,7 +22,7 @@
 
 Сборка установщика (нужны PyInstaller и Inno Setup 6):
 
-    powershell -ExecutionPolicy Bypass -File packaginguild.ps1
+    powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 
 Результат — `dist\TrackletSetup-<версия>.exe`.
 
