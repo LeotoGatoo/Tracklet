@@ -46,7 +46,7 @@ def test_browser_tab_accepts_and_cleans_url(tmp_path):
 
     state = BrowserState()
     c = TestClient(create_app(tmp_path / "x.db", state))
-    assert c.post("/api/browser/tab", json={"url": "https://a.com/p?q=1"}).status_code == 204
+    assert c.post("/api/browser/tab", json={"url": "https://a.com/p?q=1"}).json() == {"need_icon": True}
     assert state.get() == "https://a.com/p"
     c.post("/api/browser/tab", json={"url": "chrome://settings"})
     assert state.get() is None

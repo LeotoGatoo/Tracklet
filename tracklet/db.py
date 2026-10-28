@@ -377,3 +377,22 @@ def save_hourly_usage(conn, device, hours, now):
                     (app["package"], app["label"]),
                 )
         conn.execute("UPDATE devices SET last_sync_at = ? WHERE id = ?", (now, device["id"]))
+
+
+def get_icon(conn, kind, name):
+    row = conn.execute("SELECT png FROM icons WHERE kind = ? AND name = ?", (kind, name)).fetchone()
+    return row["png"] if row else None
+
+
+def save_icon(conn, kind, name, png):
+    conn.execute(
+        "INSERT INTO icons (kind, name, png) VALUES (?, ?, ?)"
+        " ON CONFLICT(kind, name) DO UPDATE SET png = excluded.png",
+        (kind, name, png),
+    )
+    conn.commit()
+
+
+def missing_icons(conn, kind, names):
+    have = {r["name"] for r in conn.execute("SELECT name FROM icons WHERE kind = ?", (kind,))}
+    return sorted(set(names) - have)

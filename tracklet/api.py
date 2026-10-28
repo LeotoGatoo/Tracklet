@@ -1,14 +1,15 @@
+import base64
 import sqlite3
 import time
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from tracklet import db
-from tracklet.browser import BrowserState
+from tracklet import db, icons
+from tracklet.browser import BrowserState, clean_url
 from tracklet.sync import SYNC_PORT, Pairing, local_addresses
 
 WEB_DIR = Path(__file__).with_name("web")
@@ -23,6 +24,11 @@ class CategoryIn(BaseModel):
 
 class TabIn(BaseModel):
     url: str | None = None
+
+
+class TabIconIn(BaseModel):
+    url: str = Field(max_length=2000)
+    png: str = Field(max_length=400_000)  # картинка в base64
 
 
 class CategoryFileIn(BaseModel):
@@ -146,9 +152,30 @@ def create_app(db_path, browser=None, pairing=None):
         if not db.revoke_device(conn, device_id, int(time.time())):
             raise HTTPException(404, "device not found")
 
-    @app.post("/api/browser/tab", status_code=204)
-    def browser_tab(body: TabIn):
+    # в ответе — нужен ли значок этого сайта: расширение пришлёт его один раз
+    @app.post("/api/browser/tab")
+    def browser_tab(body: TabIn, conn=Depends(get_conn)):
         browser.set(body.url)
+        domain = db.domain_of(browser.get())
+        return {"need_icon": domain is not None and db.get_icon(conn, "domain", domain) is None}
+
+    @app.post("/api/browser/icon", status_code=204)
+    def browser_icon(body: TabIconIn, conn=Depends(get_conn)):
+        domain = db.domain_of(clean_url(body.url))
+        if domain is None:
+            raise HTTPException(422, "not a web page")
+        try:
+            png = icons.normalize(base64.b64decode(body.png, validate=True))
+        except ValueError:
+            raise HTTPException(422, "not an image")
+        db.save_icon(conn, "domain", domain, png)
+
+    @app.get("/api/icons/{kind}/{name}")
+    def icon(kind: str, name: str, conn=Depends(get_conn)):
+        png = db.get_icon(conn, kind, name) if kind in ("process", "domain") else None
+        if png is None:
+            raise HTTPException(404, "no icon")
+        return Response(png, media_type="image/png", headers={"Cache-Control": "max-age=3600"})
 
     # окно расширения показывает, что Tracklet запущен и какой адрес он получил
     @app.get("/api/browser/status")

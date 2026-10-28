@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import hashlib
 import json
 import secrets
@@ -9,7 +10,7 @@ import time
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from tracklet import db
+from tracklet import db, icons
 
 SYNC_PORT = 8766
 CODE_TTL = 300
@@ -103,6 +104,11 @@ class UsageIn(BaseModel):
     hours: list[HourIn] = Field(max_length=24 * 40)
 
 
+class IconsIn(BaseModel):
+    # имя пакета → значок PNG в base64
+    icons: dict[str, str] = Field(max_length=100)
+
+
 def create_sync_app(db_path, pairing, clock=time.time):
     """Отдельное приложение для порта в локальной сети: только сопряжение и приём данных."""
     app = FastAPI(title="Tracklet sync", docs_url=None, redoc_url=None, openapi_url=None)
@@ -142,6 +148,22 @@ def create_sync_app(db_path, pairing, clock=time.time):
             if hour.start % 3600 or hour.start > now:
                 raise HTTPException(422, "hour start must be a past full hour")
         db.save_hourly_usage(conn, device, [h.model_dump() for h in body.hours], now)
-        return {"saved_hours": len(body.hours)}
+        # в ответе — пакеты, значков которых у компьютера ещё нет: телефон пришлёт их отдельным запросом
+        packages = {app.package for hour in body.hours for app in hour.apps}
+        return {"saved_hours": len(body.hours), "missing_icons": db.missing_icons(conn, "process", packages)}
+
+    @app.post("/sync/icons")
+    def upload_icons(body: IconsIn, device=Depends(get_device), conn=Depends(get_conn)):
+        saved = 0
+        for package, data in body.icons.items():
+            if len(package) > 200:
+                continue
+            try:
+                png = icons.normalize(base64.b64decode(data, validate=True))
+            except ValueError:
+                continue
+            db.save_icon(conn, "process", package, png)
+            saved += 1
+        return {"saved": saved}
 
     return app

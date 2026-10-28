@@ -49,3 +49,11 @@ CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+-- значки программ (kind = process) и сайтов (kind = domain), PNG 64×64
+CREATE TABLE IF NOT EXISTS icons (
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    png  BLOB NOT NULL,
+    PRIMARY KEY (kind, name)
+);
