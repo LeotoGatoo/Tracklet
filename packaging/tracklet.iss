@@ -1,4 +1,4 @@
-; Установщик Tracklet (Inno Setup 6). Собирается после PyInstaller, см. packaging/build.ps1.
+﻿; Установщик Tracklet (Inno Setup 6). Собирается после PyInstaller, см. packaging/build.ps1.
 ; Ставится в профиль пользователя без прав администратора.
 
 #define AppVersion "1.0.0"
@@ -22,8 +22,8 @@ Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; при обновлении работающая программа закрывается и запускается снова
-CloseApplications=yes
+; при обновлении работающая программа закрывается (иначе её файлы нельзя заменить)
+CloseApplications=force
 RestartApplications=no
 
 [Languages]
