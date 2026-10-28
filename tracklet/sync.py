@@ -3,11 +3,16 @@ import base64
 import hashlib
 import json
 import secrets
+import ipaddress
 import socket
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from tracklet import db, icons
@@ -28,6 +33,63 @@ def local_addresses():
     except OSError:
         return []
     return [a for a in addresses if not a.startswith("127.")]
+
+
+# Маршруты по умолчанию из «route print»: (шлюз, адрес компьютера, метрика).
+def parse_default_routes(text):
+    routes = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 5 and parts[0] == "0.0.0.0" and parts[1] == "0.0.0.0":
+            try:
+                ipaddress.IPv4Address(parts[2])
+                routes.append((parts[2], parts[3], int(parts[4])))
+            except ValueError:
+                continue
+    return routes
+
+
+# Какой из адресов компьютера, скорее всего, адрес в домашней сети — для QR-кода.
+# У компьютера бывают адреса виртуальных адаптеров и VPN. Домашняя сеть — та, где есть шлюз
+# в той же подсети; из таких предпочитаем типичные домашние диапазоны (192.168, затем 172.16–31, затем 10).
+# Это догадка, поэтому остальные адреса тоже показываются пользователю.
+def ordered_addresses(addresses, routes):
+    def home_range(address):
+        ip = ipaddress.IPv4Address(address)
+        for rank, net in enumerate(("192.168.0.0/16", "172.16.0.0/12", "10.0.0.0/8")):
+            if ip in ipaddress.IPv4Network(net):
+                return rank
+        return 3
+
+    with_gateway = {}
+    for gateway, address, metric in routes:
+        same_net = ipaddress.IPv4Network(address + "/24", strict=False)
+        if address in addresses and ipaddress.IPv4Address(gateway) in same_net:
+            with_gateway[address] = metric
+    return sorted(addresses, key=lambda a: (a not in with_gateway, home_range(a), with_gateway.get(a, 0)))
+
+
+def addresses_for_phone():
+    addresses = local_addresses()
+    if sys.platform != "win32":
+        return addresses
+    try:
+        out = subprocess.run(
+            ["route", "print", "-4"], capture_output=True, timeout=5,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        ).stdout.decode("cp866", "replace")
+    except (OSError, subprocess.SubprocessError):
+        return addresses
+    return ordered_addresses(addresses, parse_default_routes(out))
+
+
+# APK входит в установщик программы; при запуске из исходников берётся последняя release-сборка.
+def find_apk():
+    if getattr(sys, "frozen", False):
+        path = Path(__file__).with_name("apk") / "tracklet.apk"
+    else:
+        path = Path(__file__).resolve().parent.parent / "android/app/build/outputs/apk/release/app-release.apk"
+    return path if path.exists() else None
 
 
 def discovery_reply(data):
@@ -110,7 +172,7 @@ class IconsIn(BaseModel):
     icons: dict[str, str] = Field(max_length=100)
 
 
-def create_sync_app(db_path, pairing, clock=time.time):
+def create_sync_app(db_path, pairing, clock=time.time, apk=find_apk):
     """Отдельное приложение для порта в локальной сети: только сопряжение и приём данных."""
     app = FastAPI(title="Tracklet sync", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -127,6 +189,15 @@ def create_sync_app(db_path, pairing, clock=time.time):
         if device is None:
             raise HTTPException(401, "unknown device")
         return device
+
+    # Скачивание приложения для телефона по QR-коду, ещё до сопряжения, поэтому без токена:
+    # это просто файл приложения, никаких данных в нём нет.
+    @app.get("/download/tracklet.apk")
+    def download_apk():
+        path = apk()
+        if path is None:
+            raise HTTPException(404, "no apk")
+        return FileResponse(path, media_type="application/vnd.android.package-archive", filename="tracklet.apk")
 
     @app.post("/sync/pair")
     def pair(body: PairIn, conn=Depends(get_conn)):

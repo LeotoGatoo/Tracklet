@@ -1,4 +1,5 @@
 import threading
+import time
 from urllib.parse import urlsplit
 
 BROWSER_PROCESSES = {"chrome.exe", "msedge.exe", "brave.exe", "opera.exe", "vivaldi.exe", "firefox.exe"}
@@ -17,10 +18,13 @@ class BrowserState:
     def __init__(self):
         self._lock = threading.Lock()
         self._url = None
+        # когда расширение последний раз сообщало о вкладке — для страницы «Начало работы»
+        self.last_seen = None
 
     def set(self, url):
         with self._lock:
             self._url = clean_url(url)
+            self.last_seen = time.time()
 
     def get(self):
         with self._lock:

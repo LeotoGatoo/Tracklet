@@ -1,4 +1,5 @@
 import base64
+import io
 import sqlite3
 import time
 from pathlib import Path
@@ -10,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from tracklet import db, icons
 from tracklet.browser import BrowserState, clean_url
-from tracklet.sync import SYNC_PORT, Pairing, local_addresses
+from tracklet.sync import SYNC_PORT, Pairing, addresses_for_phone, find_apk, local_addresses
 
 WEB_DIR = Path(__file__).with_name("web")
 STEPS = {"hour": 3600, "day": 86400}
@@ -124,6 +125,28 @@ def create_app(db_path, browser=None, pairing=None):
     def delete_domain_rule(domain: str, conn=Depends(get_conn)):
         if not db.delete_domain_rule(conn, domain):
             raise HTTPException(404, "rule not found")
+
+    @app.get("/api/start")
+    def start(conn=Depends(get_conn)):
+        addresses = addresses_for_phone()
+        has_urls = conn.execute("SELECT 1 FROM activity WHERE url IS NOT NULL LIMIT 1").fetchone()
+        return {
+            "extension_connected": browser.last_seen is not None or has_urls is not None,
+            "devices": len(db.list_devices(conn)),
+            "apk": find_apk() is not None,
+            "port": SYNC_PORT,
+            "addresses": addresses,
+        }
+
+    # QR-код рисуется на компьютере — без внешних сервисов
+    @app.get("/api/qr.svg")
+    def qr(text: str = Query(max_length=300)):
+        import qrcode
+        import qrcode.image.svg
+
+        out = io.BytesIO()
+        qrcode.make(text, image_factory=qrcode.image.svg.SvgPathImage, border=2).save(out)
+        return Response(out.getvalue(), media_type="image/svg+xml")
 
     @app.get("/api/settings/export")
     def export_settings(conn=Depends(get_conn)):

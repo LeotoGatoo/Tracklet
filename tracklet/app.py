@@ -40,6 +40,7 @@ class TrackletApp:
 
     def __init__(self, db_path):
         self.db_path = db_path
+        self.first_run = not Path(db_path).exists()
         self.stop = threading.Event()
         self.paused = threading.Event()
         browser = BrowserState()
@@ -100,6 +101,8 @@ def main():
 
     app = TrackletApp(db_path)
     app.start()
+    if app.first_run:
+        webbrowser.open(URL + "/start.html")
     if console:
         try:
             while True:
