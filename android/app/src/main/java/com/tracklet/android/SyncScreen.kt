@@ -13,12 +13,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,7 +92,7 @@ private fun PairingScreen(settings: SyncSettings, onPaired: () -> Unit) {
             val target = selected ?: parseAddress(manualHost)
             try {
                 val result = withContext(Dispatchers.IO) {
-                    SyncClient.pair(target.host, target.port, code, Build.MODEL)
+                    SyncClient.pair(target.host, target.port, code, Build.MODEL, DeviceId.get(context))
                 }
                 settings.host = target.host
                 settings.port = target.port
@@ -178,6 +180,7 @@ private fun PairedScreen(settings: SyncSettings, onUnpair: () -> Unit) {
     var lastSync by remember { mutableStateOf(settings.lastSyncAt) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var confirmUnpair by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -207,6 +210,7 @@ private fun PairedScreen(settings: SyncSettings, onUnpair: () -> Unit) {
                 message = when (val result = Sync.run(context)) {
                     is SyncResult.Ok -> "Готово"
                     is SyncResult.Failed -> result.message
+                    SyncResult.Offline -> OFFLINE_MESSAGE
                     SyncResult.Revoked -> "Компьютер отключил это устройство"
                     SyncResult.NotPaired -> null
                 }
@@ -218,11 +222,32 @@ private fun PairedScreen(settings: SyncSettings, onUnpair: () -> Unit) {
             Text(if (busy) "Отправляем…" else "Синхронизировать сейчас")
         }
         message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        OutlinedButton(onClick = onUnpair) { Text("Отключить от компьютера") }
+        OutlinedButton(onClick = { confirmUnpair = true }) { Text("Отключить от компьютера") }
         Text(
-            "После отключения удалите устройство и на компьютере, в разделе «Устройства».",
+            "Отключать нужно, только если этот телефон больше не должен присылать статистику. " +
+                "Вне дома синхронизация просто ждёт — сопряжение при этом сохраняется.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp,
+        )
+    }
+
+    if (confirmUnpair) {
+        AlertDialog(
+            onDismissRequest = { confirmUnpair = false },
+            title = { Text("Отключить от компьютера?") },
+            text = {
+                Text(
+                    "Телефон перестанет отправлять статистику. Накопленные данные останутся на телефоне, " +
+                        "а при повторном подключении история продолжится."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmUnpair = false
+                    onUnpair()
+                }) { Text("Отключить") }
+            },
+            dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text("Отмена") } },
         )
     }
 }
@@ -243,3 +268,7 @@ private fun parseAddress(text: String): FoundComputer {
 
 private fun formatTime(millis: Long): String =
     SimpleDateFormat("d MMMM, HH:mm", Locale.forLanguageTag("ru")).format(Date(millis))
+
+private const val OFFLINE_MESSAGE =
+    "Компьютер сейчас не в этой сети. Данные сохраняются на телефоне и отправятся, " +
+        "когда телефон и компьютер снова будут в одной Wi-Fi сети."

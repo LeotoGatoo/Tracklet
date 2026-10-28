@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit
 sealed class SyncResult {
     data class Ok(val hours: Int) : SyncResult()
     data class Failed(val message: String) : SyncResult()
+    // компьютера нет в этой сети (телефон не дома) — это не ошибка, данные дождутся следующей синхронизации
+    object Offline : SyncResult()
     object NotPaired : SyncResult()
     object Revoked : SyncResult()
 }
@@ -24,6 +26,7 @@ object Sync {
 
     // компьютер принимает не больше 40 дней за запрос, отправляем по неделе
     private const val HOURS_PER_REQUEST = 7 * 24
+    private const val ICONS_PER_REQUEST = 50
     private const val WORK_NAME = "sync"
 
     suspend fun run(context: Context): SyncResult = withContext(Dispatchers.IO) {
@@ -39,9 +42,10 @@ object Sync {
             hoursFrom(db, from, now)
         }
 
+        val missingIcons = LinkedHashSet<String>()
         try {
             for (chunk in hours.entries.chunked(HOURS_PER_REQUEST)) {
-                sendWithRediscovery(settings, token, chunk.associate { it.key to it.value })
+                missingIcons += sendWithRediscovery(settings, token, chunk.associate { it.key to it.value })
                 // запоминаем продвижение после каждой порции, чтобы при обрыве не начинать сначала
                 settings.nextHour = minOf(chunk.last().key + HOUR_MS, currentHour)
             }
@@ -52,8 +56,11 @@ object Sync {
             }
             return@withContext SyncResult.Failed(e.message ?: "Ошибка")
         } catch (e: IOException) {
-            return@withContext SyncResult.Failed("Компьютер не найден в сети")
+            return@withContext SyncResult.Offline
         }
+
+        // значки не обязательны: если отправить не удалось, компьютер попросит их в следующий раз
+        runCatching { sendIcons(context, settings, token, missingIcons) }
 
         settings.lastSyncAt = now
         // текущий час ещё не закончился, поэтому в следующий раз отправим его снова
@@ -78,8 +85,8 @@ object Sync {
 
     // Адрес компьютера в сети может поменяться (роутер раздаёт адреса заново),
     // поэтому при ошибке связи ищем компьютер ещё раз и пробуем по новому адресу.
-    private fun sendWithRediscovery(settings: SyncSettings, token: String, hours: Map<Long, List<AppUsage>>) {
-        try {
+    private fun sendWithRediscovery(settings: SyncSettings, token: String, hours: Map<Long, List<AppUsage>>): List<String> {
+        return try {
             SyncClient.sendUsage(settings.host!!, settings.port, token, hours)
         } catch (e: SyncException) {
             throw e
@@ -89,6 +96,13 @@ object Sync {
             settings.host = computer.host
             settings.port = computer.port
             SyncClient.sendUsage(computer.host, computer.port, token, hours)
+        }
+    }
+
+    private fun sendIcons(context: Context, settings: SyncSettings, token: String, packages: Collection<String>) {
+        for (batch in packages.chunked(ICONS_PER_REQUEST)) {
+            val icons = batch.mapNotNull { pkg -> AppIcons.base64Png(context, pkg)?.let { pkg to it } }.toMap()
+            if (icons.isNotEmpty()) SyncClient.sendIcons(settings.host!!, settings.port, token, icons)
         }
     }
 

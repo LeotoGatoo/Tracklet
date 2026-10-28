@@ -1,6 +1,7 @@
 package com.tracklet.android
 
 import android.content.Context
+import java.util.UUID
 
 class SyncSettings(context: Context) {
 
@@ -40,5 +41,16 @@ class SyncSettings(context: Context) {
 
     fun forget() {
         prefs.edit().clear().apply()
+    }
+}
+
+// Постоянный идентификатор телефона для компьютера. Хранится отдельно от настроек синхронизации
+// и не стирается при отключении: так повторное подключение продолжает историю этого телефона.
+object DeviceId {
+    fun get(context: Context): String {
+        val prefs = context.getSharedPreferences("device", Context.MODE_PRIVATE)
+        return prefs.getString("id", null) ?: UUID.randomUUID().toString().also {
+            prefs.edit().putString("id", it).apply()
+        }
     }
 }

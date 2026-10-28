@@ -48,13 +48,14 @@ object SyncClient {
         return found.values.toList()
     }
 
-    fun pair(host: String, port: Int, code: String, name: String): PairResult {
-        val body = JSONObject().put("code", code).put("name", name)
+    fun pair(host: String, port: Int, code: String, name: String, clientId: String): PairResult {
+        val body = JSONObject().put("code", code).put("name", name).put("client_id", clientId)
         val reply = JSONObject(request("POST", host, port, "/sync/pair", null, body))
         return PairResult(reply.getString("token"), reply.getString("name"))
     }
 
-    fun sendUsage(host: String, port: Int, token: String, hours: Map<Long, List<AppUsage>>) {
+    // возвращает пакеты, значков которых у компьютера ещё нет
+    fun sendUsage(host: String, port: Int, token: String, hours: Map<Long, List<AppUsage>>): List<String> {
         val list = JSONArray()
         for ((hourStart, apps) in hours) {
             val appList = JSONArray()
@@ -68,7 +69,15 @@ object SyncClient {
             }
             list.put(JSONObject().put("start", hourStart / 1000).put("apps", appList))
         }
-        request("POST", host, port, "/sync/usage", token, JSONObject().put("hours", list))
+        val reply = JSONObject(request("POST", host, port, "/sync/usage", token, JSONObject().put("hours", list)))
+        val missing = reply.optJSONArray("missing_icons") ?: return emptyList()
+        return List(missing.length()) { missing.getString(it) }
+    }
+
+    fun sendIcons(host: String, port: Int, token: String, icons: Map<String, String>) {
+        val body = JSONObject()
+        for ((pkg, png) in icons) body.put(pkg, png)
+        request("POST", host, port, "/sync/icons", token, JSONObject().put("icons", body))
     }
 
     private fun request(method: String, host: String, port: Int, path: String, token: String?, body: JSONObject?): String {
