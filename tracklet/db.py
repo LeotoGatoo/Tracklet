@@ -148,6 +148,56 @@ def list_rules(conn):
     return {"processes": [dict(r) for r in processes], "domains": [dict(r) for r in domains]}
 
 
+# Перенос настроек между компьютерами: категории и правила, без статистики.
+# Правила ссылаются на категории по названию, потому что номера категорий в разных базах разные.
+def export_settings(conn):
+    rules = conn.execute(
+        "SELECT 'process' AS kind, pc.process AS name, c.name AS category"
+        " FROM process_category pc JOIN categories c ON c.id = pc.category_id"
+        " UNION ALL"
+        " SELECT 'domain', dc.domain, c.name"
+        " FROM domain_category dc JOIN categories c ON c.id = dc.category_id"
+    ).fetchall()
+    return {
+        "format": "tracklet-settings",
+        "version": 1,
+        "categories": [{"name": r["name"], "color": r["color"]} for r in list_categories(conn)],
+        "process_rules": {r["name"]: r["category"] for r in rules if r["kind"] == "process"},
+        "domain_rules": {r["name"]: r["category"] for r in rules if r["kind"] == "domain"},
+    }
+
+
+# replace=False — добавить к своим: недостающие категории и правила добавляются, свои не меняются.
+# replace=True — заменить: все категории и правила удаляются и загружаются из файла.
+def import_settings(conn, data, replace):
+    added = {"categories": 0, "rules": 0, "skipped": 0}
+    with conn:
+        if replace:
+            conn.execute("DELETE FROM process_category")
+            conn.execute("DELETE FROM domain_category")
+            conn.execute("DELETE FROM categories")
+        ids = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM categories")}
+        for category in data["categories"]:
+            if category["name"] not in ids:
+                cur = conn.execute(
+                    "INSERT INTO categories (name, color) VALUES (?, ?)", (category["name"], category["color"])
+                )
+                ids[category["name"]] = cur.lastrowid
+                added["categories"] += 1
+        for table, column, rules in (
+            ("process_category", "process", data["process_rules"]),
+            ("domain_category", "domain", data["domain_rules"]),
+        ):
+            for name, category in rules.items():
+                exists = conn.execute(f"SELECT 1 FROM {table} WHERE {column} = ?", (name,)).fetchone()
+                if exists or category not in ids:
+                    added["skipped"] += 1
+                    continue
+                conn.execute(f"INSERT INTO {table} ({column}, category_id) VALUES (?, ?)", (name, ids[category]))
+                added["rules"] += 1
+    return added
+
+
 # Набор по умолчанию (tracklet/defaults.py) применяется по версиям: в новой базе — целиком,
 # при обновлении — только то, что появилось после уже применённой версии.
 def seed_defaults(conn):

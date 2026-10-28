@@ -3,8 +3,9 @@ import time
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from tracklet import db
 from tracklet.browser import BrowserState
@@ -22,6 +23,19 @@ class CategoryIn(BaseModel):
 
 class TabIn(BaseModel):
     url: str | None = None
+
+
+class CategoryFileIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    color: str = Field(pattern="^#[0-9a-fA-F]{6}$")
+
+
+class SettingsIn(BaseModel):
+    format: str = Field(pattern="^tracklet-settings$")
+    version: int
+    categories: list[CategoryFileIn] = Field(max_length=200)
+    process_rules: dict[str, str] = Field(max_length=5000)
+    domain_rules: dict[str, str] = Field(max_length=5000)
 
 
 class ProcessCategoryIn(BaseModel):
@@ -104,6 +118,19 @@ def create_app(db_path, browser=None, pairing=None):
     def delete_domain_rule(domain: str, conn=Depends(get_conn)):
         if not db.delete_domain_rule(conn, domain):
             raise HTTPException(404, "rule not found")
+
+    @app.get("/api/settings/export")
+    def export_settings(conn=Depends(get_conn)):
+        headers = {"Content-Disposition": 'attachment; filename="tracklet-settings.json"'}
+        return JSONResponse(db.export_settings(conn), headers=headers)
+
+    @app.post("/api/settings/import")
+    def import_settings(
+        body: SettingsIn,
+        mode: str = Query("merge", pattern="^(merge|replace)$"),
+        conn=Depends(get_conn),
+    ):
+        return db.import_settings(conn, body.model_dump(), replace=mode == "replace")
 
     @app.post("/api/pairing")
     def new_pairing_code():
