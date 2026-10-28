@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS devices (
     token_hash   TEXT NOT NULL UNIQUE,
     created_at   INTEGER NOT NULL,
     last_sync_at INTEGER,
-    revoked_at   INTEGER
+    revoked_at   INTEGER,
+    client_id    TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_activity_device ON activity(device, started_at);

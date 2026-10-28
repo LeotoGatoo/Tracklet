@@ -36,6 +36,7 @@ def connect(path):
     conn.executescript(SCHEMA.read_text(encoding="utf-8"))
     add_missing_column(conn, "activity", "domain", "TEXT")
     add_missing_column(conn, "devices", "revoked_at", "INTEGER")
+    add_missing_column(conn, "devices", "client_id", "TEXT")
     return conn
 
 
@@ -311,16 +312,29 @@ def time_by_domain(conn, start, end, scope="all"):
 
 # Если отключённое устройство подключают заново под тем же именем,
 # это то же устройство: оно получает новый токен и продолжает свою историю.
-def add_device(conn, name, token_hash, now, reserved=()):
-    revoked = conn.execute(
-        "SELECT id FROM devices WHERE name = ? AND revoked_at IS NOT NULL", (name,)
-    ).fetchone()
-    if revoked:
+# Телефон присылает постоянный идентификатор (client_id), который не стирается при отключении.
+# Повторное подключение того же телефона продолжает его историю: старая запись получает новый токен,
+# а старый токен перестаёт действовать. Другой телефон той же модели будет отдельным устройством.
+def add_device(conn, name, token_hash, now, reserved=(), client_id=None):
+    same = None
+    if client_id:
+        same = conn.execute("SELECT id, name FROM devices WHERE client_id = ?", (client_id,)).fetchone()
+        if same is None:
+            # устройство подключено до появления client_id — узнаём его по имени
+            same = conn.execute(
+                "SELECT id, name FROM devices WHERE name = ? AND client_id IS NULL", (name,)
+            ).fetchone()
+    else:
+        same = conn.execute(
+            "SELECT id, name FROM devices WHERE name = ? AND revoked_at IS NOT NULL AND client_id IS NULL", (name,)
+        ).fetchone()
+    if same:
         conn.execute(
-            "UPDATE devices SET token_hash = ?, revoked_at = NULL WHERE id = ?", (token_hash, revoked["id"])
+            "UPDATE devices SET token_hash = ?, revoked_at = NULL, client_id = COALESCE(?, client_id) WHERE id = ?",
+            (token_hash, client_id, same["id"]),
         )
         conn.commit()
-        return revoked["id"], name
+        return same["id"], same["name"]
 
     taken = {r["name"] for r in conn.execute("SELECT name FROM devices")} | set(reserved)
     unique, n = name, 2
@@ -328,8 +342,8 @@ def add_device(conn, name, token_hash, now, reserved=()):
         unique = f"{name} {n}"
         n += 1
     cur = conn.execute(
-        "INSERT INTO devices (name, token_hash, created_at) VALUES (?, ?, ?)",
-        (unique, token_hash, now),
+        "INSERT INTO devices (name, token_hash, created_at, client_id) VALUES (?, ?, ?, ?)",
+        (unique, token_hash, now, client_id),
     )
     conn.commit()
     return cur.lastrowid, unique

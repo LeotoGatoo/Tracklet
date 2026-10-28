@@ -87,6 +87,7 @@ class Pairing:
 class PairIn(BaseModel):
     code: str = Field(min_length=6, max_length=6)
     name: str = Field(min_length=1, max_length=60)
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class AppUsageIn(BaseModel):
@@ -133,7 +134,8 @@ def create_sync_app(db_path, pairing, clock=time.time):
             raise HTTPException(403, "wrong or expired code")
         token = secrets.token_urlsafe(32)
         device_id, name = db.add_device(
-            conn, body.name.strip(), hash_token(token), int(clock()), reserved=[socket.gethostname()]
+            conn, body.name.strip(), hash_token(token), int(clock()),
+            reserved=[socket.gethostname()], client_id=body.client_id,
         )
         return {"device_id": device_id, "name": name, "token": token}
 

@@ -128,3 +128,26 @@ def test_backfill_labels_from_old_phone_rows(conn):
     labels = {r["process"]: r["label"] for r in db.time_by_process(conn, 0, HOUR * 2)}
     # заголовки окон компьютера не должны становиться «названиями»
     assert labels == {"org.telegram.messenger": "Telegram", "code.exe": None}
+
+
+def test_repairing_same_phone_by_client_id(conn):
+    first_id, name = db.add_device(conn, "Pixel", "hash-1", 0, client_id="phone-a-1234")
+    # телефон забыл сопряжение, а компьютер о нём не знает — устройство всё ещё активно
+    second_id, second_name = db.add_device(conn, "Pixel", "hash-2", 1, client_id="phone-a-1234")
+    assert (second_id, second_name) == (first_id, "Pixel")
+    assert db.device_by_token_hash(conn, "hash-1") is None  # старый токен больше не действует
+    assert db.device_by_token_hash(conn, "hash-2")["id"] == first_id
+
+
+def test_other_phone_of_same_model_is_separate(conn):
+    db.add_device(conn, "Pixel", "hash-1", 0, client_id="phone-a-1234")
+    _, name = db.add_device(conn, "Pixel", "hash-2", 1, client_id="phone-b-5678")
+    assert name == "Pixel 2"
+
+
+def test_device_paired_before_client_id_is_adopted(conn):
+    old_id, _ = db.add_device(conn, "Pixel", "hash-1", 0)  # старая версия телефона без client_id
+    new_id, name = db.add_device(conn, "Pixel", "hash-2", 1, client_id="phone-a-1234")
+    assert (new_id, name) == (old_id, "Pixel")
+    again_id, _ = db.add_device(conn, "Pixel", "hash-3", 2, client_id="phone-a-1234")
+    assert again_id == old_id
