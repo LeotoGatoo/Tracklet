@@ -77,17 +77,24 @@ def test_phone_icons_flow(tmp_path):
     assert network.post("/sync/icons", json={"icons": sent}).status_code == 401
 
 
-def test_tracker_saves_program_icon_once(tmp_path):
+def test_tracker_saves_program_icon_and_name_once(tmp_path):
     conn = db.connect(tmp_path / "t.db")
-    calls = []
 
     class Source:
         def path_of(self, process):
-            calls.append(process)
             return sys.executable
 
-    tracker.save_program_icon(conn, Source(), "python.exe")
-    tracker.save_program_icon(conn, Source(), "python.exe")
+    tracker.save_program_info(conn, Source(), "python.exe")
+    tracker.save_program_info(conn, Source(), "python.exe")
     if sys.platform == "win32":
         assert db.get_icon(conn, "process", "python.exe") is not None
-    tracker.save_program_icon(conn, object(), "other.exe")  # источник без путей — просто ничего не делаем
+        assert db.get_label(conn, "python.exe") == "Python"
+    tracker.save_program_info(conn, object(), "other.exe")  # источник без путей — просто ничего не делаем
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="описание .exe есть только в Windows")
+def test_exe_description():
+    from tracklet.exeinfo import exe_description
+
+    assert exe_description(sys.executable) == "Python"
+    assert exe_description(r"C:\no\such\program.exe") is None

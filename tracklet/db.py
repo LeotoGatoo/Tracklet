@@ -410,3 +410,17 @@ def save_icon(conn, kind, name, png):
 def missing_icons(conn, kind, names):
     have = {r["name"] for r in conn.execute("SELECT name FROM icons WHERE kind = ?", (kind,))}
     return sorted(set(names) - have)
+
+
+def get_label(conn, process):
+    row = conn.execute("SELECT label FROM app_labels WHERE process = ?", (process,)).fetchone()
+    return row["label"] if row else None
+
+
+def save_label(conn, process, label):
+    conn.execute(
+        "INSERT INTO app_labels (process, label) VALUES (?, ?)"
+        " ON CONFLICT(process) DO UPDATE SET label = excluded.label",
+        (process, label),
+    )
+    conn.commit()
