@@ -55,3 +55,21 @@ def test_tray_icon_changes_on_pause():
     active, paused = make_icon(False), make_icon(True)
     assert active.size == (64, 64)
     assert active.getpixel((32, 8)) != paused.getpixel((32, 8))
+
+
+def test_installed_program_uses_its_own_exe_and_appdata(tmp_path, monkeypatch):
+    from tracklet import app
+
+    monkeypatch.setattr(autostart.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(autostart.sys, "executable", r"C:\Programs\Tracklet\Tracklet.exe")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+
+    assert autostart.command() == '"C:\\Programs\\Tracklet\\Tracklet.exe"'
+    assert app.data_dir() == tmp_path / "Tracklet"
+    assert (tmp_path / "Tracklet").is_dir()
+
+
+def test_source_run_keeps_data_in_project():
+    from tracklet import app
+
+    assert (app.data_dir() / "tracklet" / "app.py").exists()

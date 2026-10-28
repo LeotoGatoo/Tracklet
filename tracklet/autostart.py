@@ -10,7 +10,10 @@ LAUNCHER = Path(__file__).resolve().parent.parent / "Tracklet.pyw"
 
 
 def command():
-    # pythonw.exe — тот же Python, но без окна консоли
+    # установленная программа запускает сама себя
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}"'
+    # из исходников — через pythonw.exe: тот же Python, но без окна консоли
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     return f'"{pythonw}" "{LAUNCHER}"'
 

@@ -1,4 +1,5 @@
 import asyncio
+import os
 import socket
 import sys
 import threading
@@ -15,8 +16,17 @@ from tracklet.sync import SYNC_PORT, Pairing, create_sync_app, serve_discovery
 
 LOCAL_PORT = 8765
 URL = f"http://127.0.0.1:{LOCAL_PORT}"
-# база лежит рядом с проектом, а не в текущей папке: при автозапуске текущая папка — системная
-DEFAULT_DB = Path(__file__).resolve().parent.parent / "tracklet.db"
+
+
+# Установленная программа (Tracklet.exe, собранный PyInstaller) хранит данные в профиле пользователя.
+# При запуске из исходников база лежит в папке проекта, как при разработке.
+# В обоих случаях путь не зависит от текущей папки: при автозапуске она системная.
+def data_dir():
+    if getattr(sys, "frozen", False):
+        path = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Tracklet"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    return Path(__file__).resolve().parent.parent
 
 
 def already_running():
@@ -76,9 +86,9 @@ class TrackletApp:
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     console = "--console" in sys.argv
-    db_path = Path(args[0]) if args else DEFAULT_DB
+    db_path = Path(args[0]) if args else data_dir() / "tracklet.db"
 
-    # pythonw запускает программу без консоли, и вывода некуда писать — пишем в файл рядом с базой
+    # без консоли (pythonw или Tracklet.exe) выводу некуда писать — пишем в файл рядом с базой
     if sys.stdout is None:
         log = open(db_path.with_suffix(".log"), "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stderr = log
