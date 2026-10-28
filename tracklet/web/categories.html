@@ -48,6 +48,7 @@
         <select id="rule-category" aria-label="Категория"></select>
         <button type="submit" class="btn">Добавить правило</button>
       </form>
+      <input type="search" id="rule-search" placeholder="Найти правило" aria-label="Найти правило">
       <div class="grid two">
         <div>
           <h3>Приложения</h3>
@@ -59,6 +60,23 @@
         </div>
       </div>
       <p class="muted small">Правило для сайта важнее правила для браузера: страница на youtube.com попадёт в свою категорию, даже если Chrome отнесён к другой.</p>
+    </section>
+
+    <section class="card">
+      <h2>Перенос правил</h2>
+      <p class="muted small">В файле только категории и правила, без статистики. Так можно перенести настройки на другой компьютер или сохранить копию.</p>
+      <div class="inline-form">
+        <a class="btn" href="/api/settings/export" download>Сохранить в файл</a>
+      </div>
+      <form class="inline-form" id="import-form">
+        <input type="file" id="import-file" accept=".json,application/json" required aria-label="Файл с правилами">
+        <select id="import-mode" aria-label="Как загрузить">
+          <option value="merge">Добавить к моим</option>
+          <option value="replace">Заменить мои</option>
+        </select>
+        <button type="submit" class="btn">Загрузить</button>
+      </form>
+      <p class="muted small" id="import-result" hidden></p>
     </section>
   </main>
 </div>

@@ -81,11 +81,13 @@ function renderUnassigned() {
   }
 }
 
-function renderRules(containerId, kind, rules) {
+function renderRules(containerId, kind, allRules) {
   const box = document.getElementById(containerId);
   box.replaceChildren();
+  const query = document.getElementById("rule-search").value.trim().toLowerCase();
+  const rules = allRules.filter((r) => ((r.label || "") + " " + r.name + " " + r.category).toLowerCase().includes(query));
   if (!rules.length) {
-    box.append(el("p", "empty", "Правил пока нет"));
+    box.append(el("p", "empty", query ? "Ничего не найдено" : "Правил пока нет"));
     return;
   }
   for (const r of rules) {
@@ -154,6 +156,40 @@ document.getElementById("rule-form").addEventListener("submit", async (e) => {
   if (!name || !categoryId) return;
   await assign(kind, name, categoryId);
   input.value = "";
+});
+
+document.getElementById("import-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const result = document.getElementById("import-result");
+  const file = document.getElementById("import-file").files[0];
+  const mode = document.getElementById("import-mode").value;
+  result.hidden = false;
+
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (err) {
+    result.textContent = "Это не файл правил Tracklet";
+    return;
+  }
+  if (mode === "replace" && !confirm("Все ваши категории и правила будут заменены содержимым файла. Продолжить?")) {
+    result.hidden = true;
+    return;
+  }
+  try {
+    const added = await api("/api/settings/import?mode=" + mode, "POST", data);
+    result.textContent = "Добавлено: " + added.categories + " " + plural(added.categories, ["категория", "категории", "категорий"]) +
+      ", " + added.rules + " " + plural(added.rules, ["правило", "правила", "правил"]) +
+      (added.skipped ? "; пропущено " + added.skipped + " (уже есть свои)" : "");
+    await load();
+  } catch (err) {
+    result.textContent = err.status === 422 ? "Файл не подходит: это не файл правил Tracklet или он повреждён" : "Не удалось загрузить файл";
+  }
+});
+
+document.getElementById("rule-search").addEventListener("input", () => {
+  renderRules("process-rules", "process", state.rules.processes);
+  renderRules("domain-rules", "domain", state.rules.domains);
 });
 
 renderSidebar("categories.html");
