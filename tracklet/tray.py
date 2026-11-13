@@ -50,5 +50,11 @@ def run_tray(app):
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Выход", quit_app),
     )
+
+    def setup(icon):
+        icon.visible = True
+        # с этого момента уведомления о целях показываются как системные уведомления Windows
+        app.notifier.icon = icon
+
     icon = pystray.Icon("tracklet", make_icon(False), "Tracklet", menu)
-    icon.run()
+    icon.run(setup=setup)

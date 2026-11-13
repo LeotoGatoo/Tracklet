@@ -13,6 +13,7 @@ from tracklet import db, tracker
 from tracklet.api import create_app
 from tracklet.browser import BrowserState
 from tracklet.sync import SYNC_PORT, Pairing, create_sync_app, serve_discovery
+from tracklet.tracker import LiveActivity
 
 LOCAL_PORT = 8765
 URL = f"http://127.0.0.1:{LOCAL_PORT}"
@@ -27,6 +28,19 @@ def data_dir():
         path.mkdir(parents=True, exist_ok=True)
         return path
     return Path(__file__).resolve().parent.parent
+
+
+class Notifier:
+    """Уведомления о целях и лимитах: системные уведомления Windows через значок в трее.
+    Пока значка нет (запуск с --console или самое начало работы) — только запись в журнал."""
+
+    def __init__(self):
+        self.icon = None
+
+    def __call__(self, title, text):
+        print(f"[уведомление] {title}: {text}", flush=True)
+        if self.icon is not None and self.icon.HAS_NOTIFICATION:
+            self.icon.notify(text, title)
 
 
 def already_running():
@@ -45,6 +59,8 @@ class TrackletApp:
         self.paused = threading.Event()
         browser = BrowserState()
         pairing = Pairing()
+        self.live = LiveActivity()
+        self.notifier = Notifier()
 
         conn = db.connect(db_path)
         db.seed_defaults(conn)
@@ -54,13 +70,18 @@ class TrackletApp:
         # интерфейс и весь API доступны только с этого компьютера,
         # в локальную сеть открыт лишь порт синхронизации с телефоном
         self.local = uvicorn.Server(uvicorn.Config(
-            create_app(db_path, browser, pairing), host="127.0.0.1", port=LOCAL_PORT
+            create_app(db_path, browser, pairing, self.live), host="127.0.0.1", port=LOCAL_PORT
         ))
         self.network = uvicorn.Server(uvicorn.Config(
             create_sync_app(db_path, pairing), host="0.0.0.0", port=SYNC_PORT
         ))
         self.tracker_thread = threading.Thread(
-            target=tracker.run, args=(db_path, browser, self.stop, self.paused), daemon=True
+            target=tracker.run,
+            kwargs={
+                "db_path": db_path, "browser": browser, "stop": self.stop, "paused": self.paused,
+                "live": self.live, "notify": self.notifier,
+            },
+            daemon=True,
         )
         self.server_thread = threading.Thread(target=self._serve, daemon=True)
 
