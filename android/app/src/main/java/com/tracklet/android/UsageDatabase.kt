@@ -47,6 +47,10 @@ class UsageDatabase(context: Context) : SQLiteOpenHelper(context, "usage.db", nu
         }
     }
 
+    fun deletePackages(packages: Collection<String>) {
+        for (pkg in packages) writableDatabase.delete("hourly_usage", "package = ?", arrayOf(pkg))
+    }
+
     fun rows(start: Long, end: Long): List<HourRow> {
         val result = ArrayList<HourRow>()
         readableDatabase.rawQuery(

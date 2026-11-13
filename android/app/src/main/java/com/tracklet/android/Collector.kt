@@ -28,7 +28,8 @@ object Collector {
         // текущий час ещё не закончился, поэтому в следующий раз пересчитываем его снова
         val from = prefs.getLong("next_hour", currentHour - FIRST_COLLECT_DAYS * 24 * HOUR_MS)
 
-        val hours = reader.hourlyUsage(from, now)
+        val excluded = PhoneConfig.load(context)?.excluded ?: emptySet()
+        val hours = reader.hourlyUsage(from, now).mapValues { (_, apps) -> apps.filter { it.packageName !in excluded } }
         UsageDatabase(context).use { it.replaceHours(hours) }
         prefs.edit().putLong("next_hour", currentHour).apply()
         return true

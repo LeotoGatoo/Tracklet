@@ -13,6 +13,8 @@ data class PhoneGoal(
     val minutes: Int,
     val warnPercent: Int,
     val enabled: Boolean,
+    // дни недели, когда цель действует: "12345" — по будням, 1 — понедельник
+    val days: String,
 )
 
 // Категории, правила для приложений и цели для телефона, полученные с компьютера при синхронизации.
@@ -21,6 +23,8 @@ data class PhoneConfig(
     val categories: Map<Long, Category>,
     val rules: Map<String, Long>,
     val goals: List<PhoneGoal>,
+    // приложения из списка «не учитывать»: телефон их не записывает и не отправляет
+    val excluded: Set<String>,
     val receivedAt: Long,
 ) {
     companion object {
@@ -54,9 +58,13 @@ data class PhoneConfig(
                 goals += PhoneGoal(
                     g.getLong("id"), g.getString("kind"), g.getLong("category_id"),
                     g.getInt("minutes"), g.getInt("warn_percent"), g.getBoolean("enabled"),
+                    g.optString("days", "1234567"),
                 )
             }
-            return PhoneConfig(categories, rules, goals, wrapped.getLong("received_at"))
+            val excluded = HashSet<String>()
+            val excludedList = json.optJSONArray("excluded")
+            if (excludedList != null) for (i in 0 until excludedList.length()) excluded += excludedList.getString(i)
+            return PhoneConfig(categories, rules, goals, excluded, wrapped.getLong("received_at"))
         }
     }
 }

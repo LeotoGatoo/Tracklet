@@ -64,6 +64,8 @@ object Sync {
         // цели и правила с компьютера: телефон проверяет свои цели сам, в том числе вне дома
         runCatching {
             PhoneConfig.save(context, SyncClient.fetchConfig(settings.host!!, settings.port, token), now)
+            // если приложение только что добавили в «не учитывать», убираем и уже записанное о нём
+            PhoneConfig.load(context)?.let { config -> UsageDatabase(context).use { it.deletePackages(config.excluded) } }
             Goals.check(context)
         }
 
