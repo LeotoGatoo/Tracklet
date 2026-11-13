@@ -29,9 +29,13 @@ def state_of(kind, seconds, target, warn_percent):
 
 # Прогресс всех целей и лимитов за сегодня. live — ещё не записанный сегмент трекера
 # (программа, домен, начало, конец по последнему вводу); он относится только к компьютеру.
+# Из другого потока live передаётся функцией: её нужно вызвать уже после чтения базы
+# (трекер убирает живой сегмент раньше, чем записывает его, — так он не посчитается дважды).
 def progress(conn, now, live=None):
     start, end, _ = day_bounds(now)
     totals = {scope: db.category_seconds(conn, start, min(end, int(now) + 1), scope) for scope in SCOPES}
+    if callable(live):
+        live = live()
     if live:
         seconds = max(0, min(live["end"], now) - max(live["start"], start))
         category_id = db.category_of(conn, live["process"], live["domain"])

@@ -9,9 +9,10 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from tracklet import db, icons
+from tracklet import db, goals, icons
 from tracklet.browser import BrowserState, clean_url
 from tracklet.sync import SYNC_PORT, Pairing, addresses_for_phone, find_apk, local_addresses
+from tracklet.tracker import LiveActivity
 
 WEB_DIR = Path(__file__).with_name("web")
 STEPS = {"hour": 3600, "day": 86400}
@@ -49,9 +50,23 @@ class ProcessCategoryIn(BaseModel):
     category_id: int
 
 
-def create_app(db_path, browser=None, pairing=None):
+class GoalIn(BaseModel):
+    kind: str = Field(pattern="^(goal|limit)$")
+    category_id: int
+    minutes: int = Field(ge=1, le=24 * 60)
+    scope: str = Field(pattern="^(computer|phones|all)$")
+    warn_percent: int = Field(default=80, ge=50, le=95)
+    enabled: bool = True
+
+
+class SwitchIn(BaseModel):
+    enabled: bool
+
+
+def create_app(db_path, browser=None, pairing=None, live=None):
     browser = browser or BrowserState()
     pairing = pairing or Pairing()
+    live = live or LiveActivity()
     app = FastAPI(title="Tracklet")
 
     def get_conn():
@@ -125,6 +140,53 @@ def create_app(db_path, browser=None, pairing=None):
     def delete_domain_rule(domain: str, conn=Depends(get_conn)):
         if not db.delete_domain_rule(conn, domain):
             raise HTTPException(404, "rule not found")
+
+    @app.get("/api/goals")
+    def list_goals(conn=Depends(get_conn)):
+        now = time.time()
+        return {
+            "goals": goals.progress(conn, now, live.get),
+            "notifications": db.get_meta(conn, "notifications", "on") == "on",
+            "phone_synced_at": db.last_phone_sync(conn),
+            "has_phone": bool(db.list_devices(conn)),
+            "now": int(now),
+        }
+
+    @app.post("/api/goals", status_code=201)
+    def create_goal(body: GoalIn, conn=Depends(get_conn)):
+        try:
+            goal_id = db.add_goal(
+                conn, body.kind, body.category_id, body.minutes, body.scope,
+                body.warn_percent, body.enabled, int(time.time()),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(404, "category not found")
+        return {"id": goal_id}
+
+    @app.put("/api/goals/{goal_id}")
+    def update_goal(goal_id: int, body: GoalIn, conn=Depends(get_conn)):
+        _, _, today = goals.day_bounds(time.time())
+        try:
+            found = db.update_goal(
+                conn, goal_id, body.kind, body.category_id, body.minutes, body.scope,
+                body.warn_percent, body.enabled, today,
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(404, "category not found")
+        if not found:
+            raise HTTPException(404, "goal not found")
+        return {"id": goal_id}
+
+    @app.delete("/api/goals/{goal_id}", status_code=204)
+    def delete_goal(goal_id: int, conn=Depends(get_conn)):
+        if not db.delete_goal(conn, goal_id):
+            raise HTTPException(404, "goal not found")
+
+    # общий переключатель уведомлений на компьютере; сами цели при этом продолжают считаться
+    @app.put("/api/notifications")
+    def set_notifications(body: SwitchIn, conn=Depends(get_conn)):
+        db.set_meta(conn, "notifications", "on" if body.enabled else "off")
+        return {"enabled": body.enabled}
 
     @app.get("/api/start")
     def start(conn=Depends(get_conn)):
