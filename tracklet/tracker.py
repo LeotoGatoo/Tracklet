@@ -38,6 +38,8 @@ class Tracker:
         self.current = None
         self.started = None
         self.last_input = None
+        # программы и сайты из списка «не учитывать»: для них окно считается как бы отсутствующим
+        self.excluded = (set(), set())
 
     def tick(self, now):
         idle = self.source.idle_seconds()
@@ -65,6 +67,9 @@ class Tracker:
         url = None
         if self.browser and process in BROWSER_PROCESSES:
             url = self.browser.get()
+        processes, domains = self.excluded
+        if process in processes or db.domain_excluded(db.domain_of(url), domains):
+            return None
         return process, title, url
 
     def stop(self, now):
@@ -125,8 +130,14 @@ def run(db_path, browser=None, stop=None, paused=None, source=None, interval=1.0
     tracker = Tracker(conn, source, socket.gethostname(), browser=browser, live=live)
     checked = set()
     next_check = 0
+    next_cleanup = 0
     while not stop.is_set():
         now = time.time()
+        if now >= next_check:
+            tracker.excluded = db.excluded_sets(conn)
+        if now >= next_cleanup:
+            next_cleanup = now + 3600
+            db.apply_retention(conn, now)
         if paused.is_set():
             tracker.stop(now)
         else:

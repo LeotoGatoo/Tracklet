@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS goals (
     scope        TEXT NOT NULL,              -- computer | phones | all
     warn_percent INTEGER NOT NULL DEFAULT 80, -- предупреждение о приближении к лимиту
     enabled      INTEGER NOT NULL DEFAULT 1,
-    created_at   INTEGER NOT NULL
+    created_at   INTEGER NOT NULL,
+    days         TEXT NOT NULL DEFAULT '1234567' -- дни недели, 1 — понедельник
 );
 
 -- показанные уведомления: каждое — не больше одного раза за день,
@@ -79,4 +80,11 @@ CREATE TABLE IF NOT EXISTS goal_notifications (
     event   TEXT NOT NULL,                   -- reached | warning | exceeded
     sent_at INTEGER NOT NULL,
     PRIMARY KEY (goal_id, day, event)
+);
+
+-- программы, приложения и сайты, которые не учитываются вовсе: не пишутся ни время, ни заголовки
+CREATE TABLE IF NOT EXISTS excluded (
+    kind TEXT NOT NULL,                      -- process | domain
+    name TEXT NOT NULL,
+    PRIMARY KEY (kind, name)
 );

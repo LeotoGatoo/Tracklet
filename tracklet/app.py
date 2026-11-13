@@ -65,6 +65,7 @@ class TrackletApp:
         conn = db.connect(db_path)
         db.seed_defaults(conn)
         db.backfill_labels(conn)
+        db.apply_retention(conn, time.time())
         conn.close()
 
         # интерфейс и весь API доступны только с этого компьютера,

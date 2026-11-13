@@ -1,4 +1,5 @@
 import sqlite3
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -37,6 +38,7 @@ def connect(path):
     add_missing_column(conn, "activity", "domain", "TEXT")
     add_missing_column(conn, "devices", "revoked_at", "INTEGER")
     add_missing_column(conn, "devices", "client_id", "TEXT")
+    add_missing_column(conn, "goals", "days", "TEXT NOT NULL DEFAULT '1234567'")
     return conn
 
 
@@ -374,12 +376,16 @@ def revoke_device(conn, device_id, now):
 # Телефон присылает время по часам: за каждый час — полный список приложений.
 # Час, присланный повторно, полностью заменяет старые записи этого часа.
 def save_hourly_usage(conn, device, hours, now):
+    # приложения из списка «не учитывать» компьютер не сохраняет, даже если телефон их прислал
+    excluded = excluded_sets(conn)[0]
     with conn:
         for hour in hours:
             conn.execute(
                 "DELETE FROM activity WHERE device = ? AND started_at = ?", (device["name"], hour["start"])
             )
             for app in hour["apps"]:
+                if app["package"] in excluded:
+                    continue
                 conn.execute(
                     "INSERT INTO activity (device, process, window_title, url, domain, started_at, ended_at)"
                     " VALUES (?, ?, ?, NULL, NULL, ?, ?)",
@@ -459,11 +465,14 @@ def get_goal(conn, goal_id):
     return conn.execute("SELECT * FROM goals WHERE id = ?", (goal_id,)).fetchone()
 
 
-def add_goal(conn, kind, category_id, minutes, scope, warn_percent, enabled, now):
+ALL_DAYS = "1234567"
+
+
+def add_goal(conn, kind, category_id, minutes, scope, warn_percent, enabled, now, days=ALL_DAYS):
     cur = conn.execute(
-        "INSERT INTO goals (kind, category_id, minutes, scope, warn_percent, enabled, created_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (kind, category_id, minutes, scope, warn_percent, int(enabled), now),
+        "INSERT INTO goals (kind, category_id, minutes, scope, warn_percent, enabled, created_at, days)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (kind, category_id, minutes, scope, warn_percent, int(enabled), now, days),
     )
     conn.commit()
     return cur.lastrowid
@@ -471,18 +480,18 @@ def add_goal(conn, kind, category_id, minutes, scope, warn_percent, enabled, now
 
 # Если поменялись порог, категория или устройства, сегодняшние уведомления по цели сбрасываются:
 # старые относились к другим условиям, а для новых предупреждение должно прийти заново.
-def update_goal(conn, goal_id, kind, category_id, minutes, scope, warn_percent, enabled, today):
+def update_goal(conn, goal_id, kind, category_id, minutes, scope, warn_percent, enabled, today, days=ALL_DAYS):
     old = get_goal(conn, goal_id)
     if old is None:
         return False
     with conn:
         conn.execute(
-            "UPDATE goals SET kind = ?, category_id = ?, minutes = ?, scope = ?, warn_percent = ?, enabled = ?"
-            " WHERE id = ?",
-            (kind, category_id, minutes, scope, warn_percent, int(enabled), goal_id),
+            "UPDATE goals SET kind = ?, category_id = ?, minutes = ?, scope = ?, warn_percent = ?, enabled = ?,"
+            " days = ? WHERE id = ?",
+            (kind, category_id, minutes, scope, warn_percent, int(enabled), days, goal_id),
         )
-        changed = (old["kind"], old["category_id"], old["minutes"], old["scope"], old["warn_percent"]) != (
-            kind, category_id, minutes, scope, warn_percent
+        changed = (old["kind"], old["category_id"], old["minutes"], old["scope"], old["warn_percent"], old["days"]) != (
+            kind, category_id, minutes, scope, warn_percent, days
         )
         if changed:
             conn.execute("DELETE FROM goal_notifications WHERE goal_id = ? AND day = ?", (goal_id, today))
@@ -524,10 +533,90 @@ def last_phone_sync(conn):
 def phone_config(conn):
     rules = conn.execute("SELECT process, category_id FROM process_category").fetchall()
     phone_goals = conn.execute(
-        "SELECT id, kind, category_id, minutes, warn_percent, enabled FROM goals WHERE scope = 'phones'"
+        "SELECT id, kind, category_id, minutes, warn_percent, enabled, days FROM goals WHERE scope = 'phones'"
     ).fetchall()
+    excluded = conn.execute("SELECT name FROM excluded WHERE kind = 'process'").fetchall()
     return {
+        "excluded": [r["name"] for r in excluded if not r["name"].endswith((".exe", ".bin"))],
         "categories": [{"id": r["id"], "name": r["name"], "color": r["color"]} for r in list_categories(conn)],
         "rules": {r["process"]: r["category_id"] for r in rules if not r["process"].endswith((".exe", ".bin"))},
         "goals": [dict(r, enabled=bool(r["enabled"])) for r in phone_goals],
     }
+
+
+# ----- «не учитывать» -----
+
+def excluded_sets(conn):
+    rows = conn.execute("SELECT kind, name FROM excluded").fetchall()
+    return ({r["name"] for r in rows if r["kind"] == "process"}, {r["name"] for r in rows if r["kind"] == "domain"})
+
+
+# как и правила категорий, исключение сайта действует и на его поддомены
+def domain_excluded(domain, domains):
+    return domain is not None and any(domain == d or domain.endswith("." + d) for d in domains)
+
+
+def list_excluded(conn):
+    processes, domains = excluded_sets(conn)
+    labels = {r["process"]: r["label"] for r in conn.execute("SELECT process, label FROM app_labels")}
+    return {
+        "processes": [{"name": p, "label": labels.get(p)} for p in sorted(processes)],
+        "domains": sorted(domains),
+    }
+
+
+# Уже записанное по программе или сайту удаляется сразу: раз пользователь не хочет это учитывать,
+# в истории не должно оставаться ни времени, ни заголовков окон.
+def add_excluded(conn, kind, name):
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO excluded (kind, name) VALUES (?, ?)", (kind, name))
+        if kind == "process":
+            cur = conn.execute("DELETE FROM activity WHERE process = ?", (name,))
+        else:
+            cur = conn.execute("DELETE FROM activity WHERE domain = ? OR domain LIKE ?", (name, "%." + name))
+    return cur.rowcount
+
+
+def remove_excluded(conn, kind, name):
+    cur = conn.execute("DELETE FROM excluded WHERE kind = ? AND name = ?", (kind, name))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+# ----- выгрузка и удаление данных -----
+
+def export_rows(conn, start, end):
+    return conn.execute(
+        "SELECT a.device, a.process, l.label, a.window_title, a.url, a.domain,"
+        "       COALESCE(c.name, 'Без категории') AS category, a.started_at, a.ended_at"
+        " FROM activity a" + CATEGORY_JOINS +
+        " LEFT JOIN app_labels l ON l.process = a.process"
+        " WHERE a.started_at >= ? AND a.started_at < ? ORDER BY a.started_at",
+        (start, end),
+    ).fetchall()
+
+
+def delete_period(conn, start, end):
+    cur = conn.execute("DELETE FROM activity WHERE started_at >= ? AND started_at < ?", (start, end))
+    conn.commit()
+    return cur.rowcount
+
+
+def months_ago(now, months):
+    t = time.localtime(now)
+    return int(time.mktime((t.tm_year, t.tm_mon - months, t.tm_mday, 0, 0, 0, 0, 0, -1)))
+
+
+# Срок хранения: записи старше N месяцев удаляются автоматически (0 — хранить всё).
+def apply_retention(conn, now):
+    months = int(get_meta(conn, "retention_months", 0))
+    if not months:
+        return 0
+    cur = conn.execute("DELETE FROM activity WHERE ended_at < ?", (months_ago(now, months),))
+    conn.commit()
+    return cur.rowcount
+
+
+def data_info(conn):
+    row = conn.execute("SELECT COUNT(*) AS n, MIN(started_at) AS oldest FROM activity").fetchone()
+    return {"rows": row["n"], "oldest": row["oldest"], "retention_months": int(get_meta(conn, "retention_months", 0))}
