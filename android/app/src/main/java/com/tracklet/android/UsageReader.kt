@@ -59,14 +59,29 @@ class UsageReader(private val context: Context) {
 
     // Время на переднем плане считаем по парам событий RESUMED -> PAUSED/STOPPED.
     // Если приложение открыто на момент end, досчитываем до end.
+    // При выключении телефона пары может не быть: тогда закрываем отрезки моментом выключения,
+    // а если телефон отключился аварийно (события выключения нет) — последним событием перед включением.
     private fun intervals(start: Long, end: Long): List<Interval> {
         val events = usageStats.queryEvents(start, end)
         val event = UsageEvents.Event()
         val openedAt = HashMap<String, Long>()
         val result = ArrayList<Interval>()
+        var lastEventAt = start
+
+        fun closeAll(at: Long) {
+            for ((key, from) in openedAt) {
+                if (at > from) result += Interval(key.substringBefore('/'), from, at)
+            }
+            openedAt.clear()
+        }
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
+            when (event.eventType) {
+                UsageEvents.Event.DEVICE_SHUTDOWN -> closeAll(event.timeStamp)
+                UsageEvents.Event.DEVICE_STARTUP -> closeAll(lastEventAt)
+            }
+            lastEventAt = event.timeStamp
             if (event.packageName in ignored) continue
             val key = event.packageName + "/" + event.className
             when (event.eventType) {
