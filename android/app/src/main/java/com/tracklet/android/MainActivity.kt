@@ -43,13 +43,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val reader = UsageReader(applicationContext)
         Collector.schedule(this)
-        if (SyncSettings(this).isPaired) Sync.schedule(this)
+        Goals.schedule(this)
+        if (SyncSettings(this).isPaired) {
+            Sync.schedule(this)
+            // при открытии подтягиваем свежие цели и правила с компьютера, если он рядом
+            lifecycleScope.launch { Sync.run(applicationContext) }
+        }
         setContent {
             TrackletTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -102,7 +109,11 @@ fun App(reader: UsageReader, openSettings: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     Column(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f)) {
-            if (tab == 0) HistoryScreen() else SyncScreen()
+            when (tab) {
+                0 -> HistoryScreen()
+                1 -> GoalsScreen()
+                else -> SyncScreen()
+            }
         }
         Row(
             modifier = Modifier
@@ -112,7 +123,8 @@ fun App(reader: UsageReader, openSettings: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TabButton("Статистика", tab == 0, Modifier.weight(1f)) { tab = 0 }
-            TabButton("Компьютер", tab == 1, Modifier.weight(1f)) { tab = 1 }
+            TabButton("Цели", tab == 1, Modifier.weight(1f)) { tab = 1 }
+            TabButton("Компьютер", tab == 2, Modifier.weight(1f)) { tab = 2 }
         }
     }
 }
