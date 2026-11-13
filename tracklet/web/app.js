@@ -132,7 +132,7 @@ async function load() {
 // цели всегда показываются за сегодня, независимо от выбранного периода сводки
 async function loadGoals() {
   const info = await getJson("/api/goals");
-  const items = info.goals.filter((g) => g.enabled);
+  const items = info.goals.filter((g) => g.enabled && g.active);
   document.getElementById("goals-card").hidden = !items.length;
   const box = document.getElementById("goals-today");
   box.replaceChildren();

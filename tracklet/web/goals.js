@@ -8,6 +8,23 @@ const SCOPE_HINTS = {
 let editing = null;
 let categories = [];
 
+function dayBoxes() {
+  return [...document.querySelectorAll("#goal-days input")];
+}
+
+function renderDayBoxes() {
+  const box = document.getElementById("goal-days");
+  box.replaceChildren(...DAY_NAMES.map((name, i) => {
+    const label = el("label", "day");
+    const input = el("input");
+    input.type = "checkbox";
+    input.value = String(i + 1);
+    input.checked = true;
+    label.append(input, el("span", "", name));
+    return label;
+  }));
+}
+
 function formValue() {
   const hours = Number(document.getElementById("goal-hours").value) || 0;
   const minutes = Number(document.getElementById("goal-minutes").value) || 0;
@@ -18,6 +35,7 @@ function formValue() {
     scope: document.getElementById("goal-scope").value,
     warn_percent: Number(document.getElementById("goal-warn").value) || 80,
     enabled: editing ? editing.enabled : true,
+    days: dayBoxes().filter((b) => b.checked).map((b) => b.value).join(""),
   };
 }
 
@@ -29,6 +47,7 @@ function fillForm(item) {
   if (item) document.getElementById("goal-category").value = item.category_id;
   document.getElementById("goal-scope").value = item ? item.scope : "computer";
   document.getElementById("goal-warn").value = item ? item.warn_percent : 80;
+  for (const b of dayBoxes()) b.checked = item ? item.days.includes(b.value) : true;
   document.getElementById("form-title").textContent = item ? "Изменить: " + item.category : "Новая цель или лимит";
   document.getElementById("goal-save").textContent = item ? "Сохранить" : "Добавить";
   document.getElementById("goal-cancel").hidden = !item;
@@ -41,7 +60,7 @@ function updateFormHints() {
 }
 
 function renderGoal(item, info) {
-  const box = el("div", "goal" + (item.enabled ? "" : " off"));
+  const box = el("div", "goal" + (item.enabled && item.active ? "" : " off"));
 
   const dot = el("span", "dot");
   dot.style.background = item.color;
@@ -93,7 +112,7 @@ function renderGoal(item, info) {
 async function save(id, body) {
   const value = {
     kind: body.kind, category_id: body.category_id, minutes: body.minutes,
-    scope: body.scope, warn_percent: body.warn_percent, enabled: body.enabled,
+    scope: body.scope, warn_percent: body.warn_percent, enabled: body.enabled, days: body.days,
   };
   await api(id ? "/api/goals/" + id : "/api/goals", id ? "PUT" : "POST", value);
   await load();
@@ -133,6 +152,11 @@ document.getElementById("goal-form").addEventListener("submit", async (e) => {
     error.hidden = false;
     return;
   }
+  if (!value.days) {
+    error.textContent = "Выберите хотя бы один день недели";
+    error.hidden = false;
+    return;
+  }
   try {
     await save(editing ? editing.id : null, value);
     fillForm(null);
@@ -148,6 +172,7 @@ document.getElementById("notifications").addEventListener("change", (e) =>
   api("/api/notifications", "PUT", { enabled: e.target.checked }).catch(console.error));
 
 renderSidebar("goals.html");
+renderDayBoxes();
 fillForm(null);
 load().catch(console.error);
 setInterval(() => load().catch(console.error), REFRESH_MS);
