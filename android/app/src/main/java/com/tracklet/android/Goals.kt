@@ -191,6 +191,21 @@ class GoalWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     }
 }
 
+// Будильники сбрасываются при перезагрузке, а точные — ещё и при смене разрешения на них.
+// В обоих случаях сразу проверяем цели заново: проверка сама поставит нужный будильник.
+class GoalRescheduleReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        thread {
+            try {
+                Goals.check(context.applicationContext)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
 class GoalAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()

@@ -10,6 +10,9 @@
     <!-- точный будильник к моменту порога; с Android 13 пользователь включает его сам -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- после перезагрузки будильники пропадают: ставим проверку целей заново -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
@@ -39,5 +42,14 @@
         <receiver
             android:name=".GoalAlarmReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".GoalRescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
