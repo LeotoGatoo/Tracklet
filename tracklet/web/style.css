@@ -24,6 +24,8 @@
 }
 
 * { box-sizing: border-box; }
+/* иначе display у .card и других классов перекрывает атрибут hidden */
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
