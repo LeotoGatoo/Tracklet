@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -206,14 +207,19 @@ private fun GoalCard(item: GoalProgress) {
                     .height(6.dp).clip(RoundedCornerShape(3.dp)).background(barColor)
             )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(formatDuration(item.millis) + " из " + formatDuration(item.target))
             val label = when {
                 !goal.enabled -> "Выключено"
                 !activeToday -> "Сегодня не действует"
                 else -> status
             }
-            Text(label, color = if (goal.enabled && activeToday) statusColor else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                color = if (goal.enabled && activeToday) statusColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+            )
         }
     }
 }
