@@ -155,5 +155,5 @@ def test_phone_config_needs_token_and_sends_only_what_phone_needs(env):
     assert config["rules"] == {"com.zhiliaoapp.musically": fun}
     assert [g["id"] for g in config["goals"]] == [phone_goal]
     assert config["goals"][0] == {"id": phone_goal, "kind": "limit", "category_id": fun,
-                                  "minutes": 45, "warn_percent": 80, "enabled": True}
+                                  "minutes": 45, "warn_percent": 80, "enabled": True, "days": "1234567"}
     assert {"id": fun, "name": "Развлечения", "color": "#d9647a"} in config["categories"]

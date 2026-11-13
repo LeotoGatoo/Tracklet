@@ -42,6 +42,7 @@ def progress(conn, now, live=None):
         for scope in ("computer", "all"):
             totals[scope][category_id] = totals[scope].get(category_id, 0) + seconds
 
+    weekday = str(time.localtime(now).tm_wday + 1)
     items = []
     for g in db.list_goals(conn):
         target = g["minutes"] * 60
@@ -56,6 +57,9 @@ def progress(conn, now, live=None):
             "scope": g["scope"],
             "warn_percent": g["warn_percent"],
             "enabled": bool(g["enabled"]),
+            "days": g["days"],
+            # цель может действовать не каждый день: например, только по будням
+            "active": weekday in g["days"],
             "seconds": seconds,
             "target": target,
             "state": state_of(g["kind"], seconds, target, g["warn_percent"]),
@@ -98,7 +102,7 @@ def message(item, event):
 def check(conn, now, live, notify):
     _, _, day = day_bounds(now)
     for item in progress(conn, now, live):
-        if not item["enabled"] or item["scope"] == "phones":
+        if not item["enabled"] or not item["active"] or item["scope"] == "phones":
             continue
         new = [e for e in due_events(item) if db.mark_notified(conn, item["id"], day, e, int(now))]
         # если порог предупреждения и сам лимит пройдены одновременно (например, после синхронизации),

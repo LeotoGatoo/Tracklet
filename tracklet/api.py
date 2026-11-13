@@ -1,5 +1,7 @@
 import base64
+import csv
 import io
+import json
 import sqlite3
 import time
 from pathlib import Path
@@ -57,10 +59,35 @@ class GoalIn(BaseModel):
     scope: str = Field(pattern="^(computer|phones|all)$")
     warn_percent: int = Field(default=80, ge=50, le=95)
     enabled: bool = True
+    days: str = Field(default=db.ALL_DAYS, pattern="^[1-7]{1,7}$")
+
+    def days_set(self):
+        return "".join(sorted(set(self.days)))
 
 
 class SwitchIn(BaseModel):
     enabled: bool
+
+
+class PeriodIn(BaseModel):
+    start: int
+    end: int
+
+
+class RetentionIn(BaseModel):
+    months: int = Field(ge=0, le=120)
+
+
+class ExcludedIn(BaseModel):
+    kind: str = Field(pattern="^(process|domain)$")
+    name: str = Field(min_length=1, max_length=200)
+
+
+def normalize_excluded(kind, name):
+    name = name.strip().lower()
+    if kind == "domain":
+        name = db.domain_of(name if "://" in name else "http://" + name) or name
+    return name
 
 
 def create_app(db_path, browser=None, pairing=None, live=None):
@@ -157,7 +184,7 @@ def create_app(db_path, browser=None, pairing=None, live=None):
         try:
             goal_id = db.add_goal(
                 conn, body.kind, body.category_id, body.minutes, body.scope,
-                body.warn_percent, body.enabled, int(time.time()),
+                body.warn_percent, body.enabled, int(time.time()), body.days_set(),
             )
         except sqlite3.IntegrityError:
             raise HTTPException(404, "category not found")
@@ -169,7 +196,7 @@ def create_app(db_path, browser=None, pairing=None, live=None):
         try:
             found = db.update_goal(
                 conn, goal_id, body.kind, body.category_id, body.minutes, body.scope,
-                body.warn_percent, body.enabled, today,
+                body.warn_percent, body.enabled, today, body.days_set(),
             )
         except sqlite3.IntegrityError:
             raise HTTPException(404, "category not found")
@@ -187,6 +214,59 @@ def create_app(db_path, browser=None, pairing=None, live=None):
     def set_notifications(body: SwitchIn, conn=Depends(get_conn)):
         db.set_meta(conn, "notifications", "on" if body.enabled else "off")
         return {"enabled": body.enabled}
+
+    @app.get("/api/data")
+    def data(conn=Depends(get_conn)):
+        return {**db.data_info(conn), "excluded": db.list_excluded(conn)}
+
+    # Выгрузка своих данных за период: CSV открывается в Excel (BOM — чтобы кириллица читалась), JSON — для программ.
+    @app.get("/api/export")
+    def export(start: int, end: int, format: str = Query("csv", pattern="^(csv|json)$"), conn=Depends(get_conn)):
+        rows = []
+        for r in db.export_rows(conn, start, end):
+            rows.append({
+                "device": r["device"],
+                "process": r["process"],
+                "app": r["label"] or r["process"],
+                "window_title": r["window_title"] or "",
+                "url": r["url"] or "",
+                "category": r["category"],
+                "start": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r["started_at"])),
+                "end": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r["ended_at"])),
+                "seconds": r["ended_at"] - r["started_at"],
+            })
+        name = "tracklet-" + time.strftime("%Y-%m-%d", time.localtime(start))
+        if format == "json":
+            body = json.dumps(rows, ensure_ascii=False, indent=1).encode("utf-8")
+            media = "application/json"
+        else:
+            out = io.StringIO()
+            writer = csv.DictWriter(out, fieldnames=list(rows[0]) if rows else ["device"], delimiter=";")
+            writer.writeheader()
+            writer.writerows(rows)
+            body = out.getvalue().encode("utf-8-sig")
+            media = "text/csv"
+        headers = {"Content-Disposition": f'attachment; filename="{name}.{format}"'}
+        return Response(body, media_type=media, headers=headers)
+
+    @app.post("/api/data/delete")
+    def delete_data(body: PeriodIn, conn=Depends(get_conn)):
+        return {"deleted": db.delete_period(conn, body.start, body.end)}
+
+    @app.put("/api/data/retention")
+    def set_retention(body: RetentionIn, conn=Depends(get_conn)):
+        db.set_meta(conn, "retention_months", body.months)
+        return {"deleted": db.apply_retention(conn, time.time())}
+
+    @app.post("/api/excluded")
+    def add_excluded(body: ExcludedIn, conn=Depends(get_conn)):
+        name = normalize_excluded(body.kind, body.name)
+        return {"name": name, "deleted": db.add_excluded(conn, body.kind, name)}
+
+    @app.delete("/api/excluded/{kind}/{name}", status_code=204)
+    def remove_excluded(kind: str, name: str, conn=Depends(get_conn)):
+        if not db.remove_excluded(conn, kind, name):
+            raise HTTPException(404, "not excluded")
 
     @app.get("/api/start")
     def start(conn=Depends(get_conn)):
