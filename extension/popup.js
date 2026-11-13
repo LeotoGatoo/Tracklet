@@ -24,7 +24,7 @@ async function show() {
   } catch (e) {
     status.className = "status off";
     text.textContent = "Tracklet не запущен";
-    hint.textContent = "Запустите Tracklet на компьютере (Tracklet.pyw) — расширение работает только вместе с ним.";
+    hint.textContent = "Запустите программу Tracklet на компьютере — расширение работает только вместе с ней.";
   }
 }
 
