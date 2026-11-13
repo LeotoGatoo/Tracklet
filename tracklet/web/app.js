@@ -129,7 +129,32 @@ async function load() {
   }
 }
 
+// цели всегда показываются за сегодня, независимо от выбранного периода сводки
+async function loadGoals() {
+  const info = await getJson("/api/goals");
+  const items = info.goals.filter((g) => g.enabled);
+  document.getElementById("goals-card").hidden = !items.length;
+  const box = document.getElementById("goals-today");
+  box.replaceChildren();
+  for (const item of items) {
+    const head = el("div", "row-head");
+    head.append(
+      el("span", "row-name", item.category + " · " + goalTitle(item)),
+      el("span", "row-time goal-" + item.state, fmt(item.seconds) + " · " + goalStatus(item)),
+    );
+    const body = el("div", "row-body");
+    body.append(head, goalBar(item));
+    const note = phoneDataNote(item, info);
+    if (note) body.append(el("span", "muted small", note));
+    const row = el("div", "row");
+    row.append(body);
+    box.append(row);
+  }
+}
+
 renderSidebar("index.html");
+loadGoals().catch(console.error);
+setInterval(() => loadGoals().catch(console.error), REFRESH_MS / 2);
 bindPeriodControls(view, load);
 load();
 setInterval(load, REFRESH_MS);

@@ -88,7 +88,7 @@ def message(item, event):
         return "Цель выполнена", f"{name}: {done} сегодня, цель — {target}"
     if event == "exceeded":
         return "Лимит исчерпан", f"{name}: {done} сегодня при лимите {target}"
-    return "Лимит почти исчерпан", f"{name}: {done} из {target} ({item['warn_percent']}%)"
+    return "Лимит почти исчерпан", f"{name}: {done} из {target}"
 
 
 # Проверка порогов на компьютере. Здесь уведомляются цели «компьютер» и «компьютер и телефон»;
