@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Данные — Tracklet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <main class="main">
+    <header class="header">
+      <div>
+        <h1>Данные</h1>
+        <p class="muted" id="data-info">Статистика хранится только на этом компьютере</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>Не учитывать</h2>
+      <p class="muted small">По этим программам, приложениям телефона и сайтам не записывается ничего — ни время, ни заголовки окон.
+        При добавлении уже записанное по ним удаляется.</p>
+      <form class="inline-form" id="exclude-form">
+        <select id="exclude-kind" aria-label="Что исключить">
+          <option value="process">Программа или приложение</option>
+          <option value="domain">Сайт</option>
+        </select>
+        <input type="text" id="exclude-name" placeholder="telegram.exe, com.bank.app или bank.ru" required>
+        <button type="submit" class="btn">Не учитывать</button>
+      </form>
+      <p class="muted small" id="exclude-result" hidden></p>
+      <div class="grid two">
+        <div>
+          <h3>Программы и приложения</h3>
+          <div class="rule-list" id="excluded-processes"></div>
+        </div>
+        <div>
+          <h3>Сайты</h3>
+          <div class="rule-list" id="excluded-domains"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Выгрузка</h2>
+      <p class="muted small">Все записи за период — с категориями, временем и заголовками окон. CSV открывается в Excel, JSON подходит для программ.</p>
+      <form class="inline-form" id="export-form">
+        <label class="muted">с <input type="date" id="export-from" required></label>
+        <label class="muted">по <input type="date" id="export-to" required></label>
+        <select id="export-format" aria-label="Формат">
+          <option value="csv">CSV</option>
+          <option value="json">JSON</option>
+        </select>
+        <button type="submit" class="btn">Скачать</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Хранение</h2>
+      <form class="inline-form" id="retention-form">
+        <label class="muted" for="retention">Хранить статистику</label>
+        <select id="retention">
+          <option value="0">всё время</option>
+          <option value="1">1 месяц</option>
+          <option value="3">3 месяца</option>
+          <option value="6">6 месяцев</option>
+          <option value="12">12 месяцев</option>
+        </select>
+      </form>
+      <p class="muted small">Более старые записи удаляются автоматически.</p>
+
+      <h3>Удалить за период</h3>
+      <form class="inline-form" id="delete-form">
+        <label class="muted">с <input type="date" id="delete-from" required></label>
+        <label class="muted">по <input type="date" id="delete-to" required></label>
+        <button type="submit" class="btn">Удалить</button>
+      </form>
+      <p class="muted small" id="delete-result" hidden></p>
+    </section>
+  </main>
+</div>
+<script src="common.js"></script>
+<script src="data.js"></script>
+</body>
+</html>

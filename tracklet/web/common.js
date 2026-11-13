@@ -67,6 +67,7 @@ const ICONS = {
   phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
   flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+  data: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
 };
 
 const NAV = [
@@ -76,6 +77,7 @@ const NAV = [
   ["categories.html", "Категории", "tag"],
   ["goals.html", "Цели и лимиты", "target"],
   ["devices.html", "Устройства", "phone"],
+  ["data.html", "Данные", "data"],
   ["start.html", "Начало работы", "flag"],
 ];
 
@@ -180,11 +182,23 @@ function rangeQuery(view, range) {
 const SCOPE_NAMES = { computer: "Компьютер", phones: "Телефон", all: "Компьютер и телефон" };
 const LIMIT_COLORS = { warning: "#e8a33d", exceeded: "#d9534f" };
 
+const DAY_NAMES = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+
+// дни недели цели: "1234567" — каждый день, "12345" — по будням; 1 — понедельник
+function daysText(days) {
+  if (days === "1234567") return "каждый день";
+  if (days === "12345") return "по будням";
+  if (days === "67") return "по выходным";
+  return [...days].map((d) => DAY_NAMES[Number(d) - 1]).join(", ");
+}
+
 function goalTitle(item) {
-  return (item.kind === "goal" ? "не меньше " : "не больше ") + fmt(item.target) + " в день";
+  const amount = (item.kind === "goal" ? "не меньше " : "не больше ") + fmt(item.target) + " в день";
+  return item.days === "1234567" ? amount : amount + ", " + daysText(item.days);
 }
 
 function goalStatus(item) {
+  if (!item.active) return "Сегодня не действует";
   const left = item.target - item.seconds;
   if (item.kind === "goal") return left > 0 ? "Осталось " + fmt(left) : "Цель выполнена";
   if (left > 0) return "До лимита " + fmt(left);
