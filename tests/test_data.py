@@ -156,3 +156,9 @@ def test_old_goals_table_gets_days_column(tmp_path):
     old.close()
     conn = db.connect(path)
     assert db.list_goals(conn)[0]["days"] == "1234567"
+
+
+def test_exclusion_names_keep_android_case(tmp_path):
+    client = TestClient(create_app(tmp_path / "c.db"))
+    assert client.post("/api/excluded", json={"kind": "process", "name": " com.Slack "}).json()["name"] == "com.Slack"
+    assert client.post("/api/excluded", json={"kind": "process", "name": "Telegram.EXE"}).json()["name"] == "telegram.exe"

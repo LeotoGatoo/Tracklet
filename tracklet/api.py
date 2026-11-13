@@ -22,8 +22,8 @@ DeviceScope = Query("all", pattern="^(all|computer|phones)$")
 
 
 class CategoryIn(BaseModel):
-    name: str
-    color: str | None = None
+    name: str = Field(min_length=1, max_length=60)
+    color: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
 
 
 class TabIn(BaseModel):
@@ -83,11 +83,14 @@ class ExcludedIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
 
 
+# Программы Windows трекер хранит в нижнем регистре, домены регистр не различают,
+# а имена пакетов Android различают (com.Slack) — их оставляем как есть.
 def normalize_excluded(kind, name):
-    name = name.strip().lower()
+    name = name.strip()
     if kind == "domain":
-        name = db.domain_of(name if "://" in name else "http://" + name) or name
-    return name
+        name = name.lower()
+        return db.domain_of(name if "://" in name else "http://" + name) or name
+    return name.lower() if name.lower().endswith((".exe", ".bin")) else name
 
 
 def create_app(db_path, browser=None, pairing=None, live=None):

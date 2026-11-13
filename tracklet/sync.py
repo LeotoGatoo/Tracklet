@@ -1,9 +1,9 @@
 import asyncio
 import base64
 import hashlib
+import ipaddress
 import json
 import secrets
-import ipaddress
 import socket
 import subprocess
 import sys
@@ -226,7 +226,7 @@ def create_sync_app(db_path, pairing, clock=time.time, apk=find_apk):
                 raise HTTPException(422, "hour start must be a past full hour")
         db.save_hourly_usage(conn, device, [h.model_dump() for h in body.hours], now)
         # в ответе — пакеты, значков которых у компьютера ещё нет: телефон пришлёт их отдельным запросом
-        packages = {app.package for hour in body.hours for app in hour.apps}
+        packages = {app.package for hour in body.hours for app in hour.apps} - db.excluded_sets(conn)[0]
         return {"saved_hours": len(body.hours), "missing_icons": db.missing_icons(conn, "process", packages)}
 
     @app.post("/sync/icons")

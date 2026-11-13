@@ -95,3 +95,10 @@ def test_browser_status_shows_received_url(tmp_path):
     assert c.get("/api/browser/status").json() == {"app": "tracklet", "url": None}
     c.post("/api/browser/tab", json={"url": "https://github.com/x?token=1"})
     assert c.get("/api/browser/status").json()["url"] == "https://github.com/x"
+
+
+def test_category_input_is_checked(client):
+    assert client.post("/api/categories", json={"name": ""}).status_code == 422
+    assert client.post("/api/categories", json={"name": "x" * 61}).status_code == 422
+    assert client.post("/api/categories", json={"name": "Спорт", "color": "red"}).status_code == 422
+    assert client.post("/api/categories", json={"name": "Спорт", "color": "#22aa66"}).status_code == 201
