@@ -77,7 +77,7 @@ def test_unknown_token_rejected(env):
 
 def test_network_port_has_no_local_api(env):
     _, network, _, _ = env
-    for path in ("/api/summary?start=0&end=1", "/api/devices", "/", "/docs"):
+    for path in ("/api/summary?start=0&end=1", "/api/devices", "/api/goals", "/", "/docs"):
         assert network.get(path).status_code == 404
     assert network.post("/api/pairing").status_code == 404
 
@@ -135,3 +135,25 @@ def test_discovery_reply():
     reply = json.loads(discovery_reply(b"TRACKLET_DISCOVER"))
     assert reply["service"] == "tracklet" and reply["port"] == SYNC_PORT
     assert discovery_reply(b"something else") is None
+
+
+def test_phone_config_needs_token_and_sends_only_what_phone_needs(env):
+    local, network, _, path = env
+    token = pair(local, network).json()["token"]
+    conn = db.connect(path)
+    fun = db.add_category(conn, "Развлечения", "#d9647a")
+    db.set_process_category(conn, "com.zhiliaoapp.musically", fun)
+    db.set_process_category(conn, "steam.exe", fun)
+    db.set_domain_category(conn, "youtube.com", fun)
+    phone_goal = db.add_goal(conn, "limit", fun, 45, "phones", 80, True, 0)
+    db.add_goal(conn, "limit", fun, 60, "computer", 80, True, 0)
+    db.add_goal(conn, "goal", fun, 60, "all", 80, True, 0)
+    conn.close()
+
+    assert network.get("/sync/config").status_code == 401
+    config = network.get("/sync/config", headers=auth(token)).json()
+    assert config["rules"] == {"com.zhiliaoapp.musically": fun}
+    assert [g["id"] for g in config["goals"]] == [phone_goal]
+    assert config["goals"][0] == {"id": phone_goal, "kind": "limit", "category_id": fun,
+                                  "minutes": 45, "warn_percent": 80, "enabled": True}
+    assert {"id": fun, "name": "Развлечения", "color": "#d9647a"} in config["categories"]

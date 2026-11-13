@@ -516,3 +516,18 @@ def notified_events(conn, day):
 
 def last_phone_sync(conn):
     return conn.execute("SELECT MAX(last_sync_at) AS t FROM devices WHERE revoked_at IS NULL").fetchone()["t"]
+
+
+# Настройки, которые нужны телефону для своей проверки целей: категории, правила для приложений
+# и цели с областью «телефон». Правила для программ компьютера и для сайтов телефону не нужны —
+# по принципу минимизации они не передаются.
+def phone_config(conn):
+    rules = conn.execute("SELECT process, category_id FROM process_category").fetchall()
+    phone_goals = conn.execute(
+        "SELECT id, kind, category_id, minutes, warn_percent, enabled FROM goals WHERE scope = 'phones'"
+    ).fetchall()
+    return {
+        "categories": [{"id": r["id"], "name": r["name"], "color": r["color"]} for r in list_categories(conn)],
+        "rules": {r["process"]: r["category_id"] for r in rules if not r["process"].endswith((".exe", ".bin"))},
+        "goals": [dict(r, enabled=bool(r["enabled"])) for r in phone_goals],
+    }

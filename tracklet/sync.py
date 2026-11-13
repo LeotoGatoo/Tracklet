@@ -210,6 +210,10 @@ def create_sync_app(db_path, pairing, clock=time.time, apk=find_apk):
         )
         return {"device_id": device_id, "name": name, "token": token}
 
+    @app.get("/sync/config")
+    def config(device=Depends(get_device), conn=Depends(get_conn)):
+        return db.phone_config(conn)
+
     @app.get("/sync/status")
     def status(device=Depends(get_device)):
         return {"name": device["name"]}
