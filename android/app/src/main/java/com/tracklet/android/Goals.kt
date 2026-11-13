@@ -44,6 +44,14 @@ object Goals {
     private const val WORK_NAME = "goals"
     private const val MIN_ALARM_DELAY = 60_000L
 
+    // день недели как на компьютере: 1 — понедельник, 7 — воскресенье
+    fun isoWeekday(time: Long): Char {
+        val day = Calendar.getInstance().apply { timeInMillis = time }.get(Calendar.DAY_OF_WEEK)
+        return '0' + ((day + 5) % 7 + 1)
+    }
+
+    fun activeOn(goal: PhoneGoal, time: Long): Boolean = isoWeekday(time) in goal.days
+
     fun dayStart(now: Long): Long = Calendar.getInstance().apply {
         timeInMillis = now
         set(Calendar.HOUR_OF_DAY, 0)
@@ -72,7 +80,7 @@ object Goals {
         val config = PhoneConfig.load(context) ?: return
         val now = System.currentTimeMillis()
         val items = progress(context, config, now).filter { it.goal.enabled }
-        notifyNew(context, items, now)
+        notifyNew(context, items.filter { activeOn(it.goal, now) }, now)
         scheduleNextCheck(context, items, now)
     }
 
@@ -143,10 +151,10 @@ object Goals {
             timeInMillis = dayStart(now)
             add(Calendar.DAY_OF_MONTH, 1)
         }.timeInMillis
-        val remaining = items.map { item ->
+        val remaining = items.mapNotNull { item ->
             val thresholds = if (item.goal.kind == "goal") listOf(item.target) else listOf(item.warnAt, item.target)
-            thresholds.filter { it > item.millis }.minOrNull()?.minus(item.millis)
-                ?: (tomorrow - now + thresholds.min())
+            val today = if (activeOn(item.goal, now)) thresholds.filter { it > item.millis }.minOrNull()?.minus(item.millis) else null
+            today ?: if (activeOn(item.goal, tomorrow)) tomorrow - now + thresholds.min() else null
         }.minOrNull()
 
         val alarms = context.getSystemService(AlarmManager::class.java)

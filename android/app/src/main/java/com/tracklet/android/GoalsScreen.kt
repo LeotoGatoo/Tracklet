@@ -150,9 +150,19 @@ fun GoalsScreen() {
     }
 }
 
+private val DAY_NAMES = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+private fun daysText(days: String): String = when (days) {
+    "1234567" -> ""
+    "12345" -> ", по будням"
+    "67" -> ", по выходным"
+    else -> ", " + days.map { DAY_NAMES[it - '1'] }.joinToString(", ")
+}
+
 @Composable
 private fun GoalCard(item: GoalProgress) {
     val goal = item.goal
+    val activeToday = Goals.activeOn(goal, System.currentTimeMillis())
     val color = item.category?.let { runCatching { Color(android.graphics.Color.parseColor(it.color)) }.getOrNull() }
         ?: MaterialTheme.colorScheme.primary
     val left = item.target - item.millis
@@ -183,7 +193,7 @@ private fun GoalCard(item: GoalProgress) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(color))
             Text(item.category?.name ?: "Категория", fontWeight = FontWeight.SemiBold)
             Text(
-                (if (goal.kind == "goal") "не меньше " else "не больше ") + formatDuration(item.target),
+                (if (goal.kind == "goal") "не меньше " else "не больше ") + formatDuration(item.target) + daysText(goal.days),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -198,7 +208,12 @@ private fun GoalCard(item: GoalProgress) {
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatDuration(item.millis) + " из " + formatDuration(item.target))
-            Text(if (goal.enabled) status else "Выключено", color = if (goal.enabled) statusColor else MaterialTheme.colorScheme.onSurfaceVariant)
+            val label = when {
+                !goal.enabled -> "Выключено"
+                !activeToday -> "Сегодня не действует"
+                else -> status
+            }
+            Text(label, color = if (goal.enabled && activeToday) statusColor else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
