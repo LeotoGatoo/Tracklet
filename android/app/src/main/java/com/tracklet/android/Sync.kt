@@ -61,6 +61,11 @@ object Sync {
 
         // значки не обязательны: если отправить не удалось, компьютер попросит их в следующий раз
         runCatching { sendIcons(context, settings, token, missingIcons) }
+        // цели и правила с компьютера: телефон проверяет свои цели сам, в том числе вне дома
+        runCatching {
+            PhoneConfig.save(context, SyncClient.fetchConfig(settings.host!!, settings.port, token), now)
+            Goals.check(context)
+        }
 
         settings.lastSyncAt = now
         // текущий час ещё не закончился, поэтому в следующий раз отправим его снова

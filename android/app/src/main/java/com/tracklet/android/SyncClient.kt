@@ -82,6 +82,13 @@ object SyncClient {
         request("POST", host, port, "/sync/icons", token, JSONObject().put("icons", body))
     }
 
+    // категории, правила для приложений и цели для телефона — для проверки целей на самом телефоне
+    fun fetchConfig(host: String, port: Int, token: String): String {
+        val text = request("GET", host, port, "/sync/config", token, null)
+        parse(text)
+        return text
+    }
+
     // Вместо компьютера может ответить что-то другое — например, страница входа в гостевой Wi-Fi.
     private fun parse(text: String): JSONObject = try {
         JSONObject(text)
