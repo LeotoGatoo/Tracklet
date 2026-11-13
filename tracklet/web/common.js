@@ -66,6 +66,7 @@ const ICONS = {
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
   phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
   flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
 };
 
 const NAV = [
@@ -73,6 +74,7 @@ const NAV = [
   ["apps.html", "Приложения", "apps"],
   ["sites.html", "Сайты", "globe"],
   ["categories.html", "Категории", "tag"],
+  ["goals.html", "Цели и лимиты", "target"],
   ["devices.html", "Устройства", "phone"],
   ["start.html", "Начало работы", "flag"],
 ];
@@ -171,4 +173,42 @@ function bindPeriodControls(view, onChange) {
 
 function rangeQuery(view, range) {
   return "start=" + range.from + "&end=" + range.to + "&device=" + view.device;
+}
+
+// ----- цели и лимиты (страница «Цели» и карточка на сводке) -----
+
+const SCOPE_NAMES = { computer: "Компьютер", phones: "Телефон", all: "Компьютер и телефон" };
+const LIMIT_COLORS = { warning: "#e8a33d", exceeded: "#d9534f" };
+
+function goalTitle(item) {
+  return (item.kind === "goal" ? "не меньше " : "не больше ") + fmt(item.target) + " в день";
+}
+
+function goalStatus(item) {
+  const left = item.target - item.seconds;
+  if (item.kind === "goal") return left > 0 ? "Осталось " + fmt(left) : "Цель выполнена";
+  if (left > 0) return "До лимита " + fmt(left);
+  return left === 0 ? "Лимит исчерпан" : "Превышение на " + fmt(-left);
+}
+
+function goalBar(item) {
+  const fill = el("div", "meter-fill");
+  fill.style.width = Math.min(100, (item.seconds / item.target) * 100) + "%";
+  if (item.kind === "goal") fill.style.background = item.state === "reached" ? "#3fb68b" : item.color;
+  else fill.style.background = LIMIT_COLORS[item.state] || item.color;
+  const meter = el("div", "meter");
+  meter.append(fill);
+  return meter;
+}
+
+// Данные телефона приходят с синхронизацией раз в час, поэтому прогресс с телефоном может отставать.
+function phoneDataNote(item, info) {
+  if (item.scope === "computer") return "";
+  if (!info.has_phone) return "Телефон не подключён";
+  if (!info.phone_synced_at) return "Телефон ещё не присылал данные";
+  const synced = new Date(info.phone_synced_at * 1000);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (synced < today) return "Телефон сегодня ещё не присылал данные";
+  return "Данные телефона на " + synced.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 }

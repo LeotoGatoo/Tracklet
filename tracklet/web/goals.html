@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цели и лимиты — Tracklet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <main class="main">
+    <header class="header">
+      <div>
+        <h1>Цели и лимиты</h1>
+        <p class="muted">Прогресс за сегодня — с полуночи по местному времени</p>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="notifications">
+        Уведомления на этом компьютере
+      </label>
+    </header>
+
+    <section class="card">
+      <h2 id="form-title">Новая цель или лимит</h2>
+      <form class="inline-form goal-form" id="goal-form">
+        <select id="goal-kind" aria-label="Вид">
+          <option value="goal">Цель — не меньше</option>
+          <option value="limit">Лимит — не больше</option>
+        </select>
+        <input type="number" id="goal-hours" min="0" max="24" value="1" aria-label="Часы"> ч
+        <input type="number" id="goal-minutes" min="0" max="59" step="5" value="0" aria-label="Минуты"> мин
+        <span class="muted">в день в категории</span>
+        <select id="goal-category" aria-label="Категория"></select>
+        <select id="goal-scope" aria-label="Устройства">
+          <option value="computer">на компьютере</option>
+          <option value="phones">на телефоне</option>
+          <option value="all">на компьютере и телефоне</option>
+        </select>
+        <span id="warn-box">
+          <span class="muted">предупредить на</span>
+          <input type="number" id="goal-warn" min="50" max="95" step="5" value="80" aria-label="Порог предупреждения"> %
+        </span>
+        <button type="submit" class="btn" id="goal-save">Добавить</button>
+        <button type="button" class="icon-btn" id="goal-cancel" hidden>Отмена</button>
+      </form>
+      <p class="error" id="goal-error" hidden></p>
+      <p class="muted small" id="scope-hint"></p>
+    </section>
+
+    <section class="card">
+      <h2>На сегодня</h2>
+      <div class="goal-list" id="goals"></div>
+    </section>
+  </main>
+</div>
+<script src="common.js"></script>
+<script src="goals.js"></script>
+</body>
+</html>

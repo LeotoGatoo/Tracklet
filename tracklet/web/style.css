@@ -331,3 +331,26 @@ input[type="file"]::file-selector-button {
 .qr-row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
 .qr { width: 180px; height: 180px; background: #fff; border-radius: 12px; padding: 8px; flex-shrink: 0; }
 .qr-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px; }
+
+.goal-reached { color: #3fb68b; }
+.goal-warning { color: #e8a33d; }
+.goal-exceeded { color: #d9534f; }
+.goal-list { display: flex; flex-direction: column; gap: 14px; }
+.goal { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.goal.off { opacity: 0.55; }
+.goal-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.goal-head .name { font-weight: 600; }
+.goal-head .spacer { flex-grow: 1; }
+.chip { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--track); color: var(--muted); }
+.goal-line { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.goal-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--muted); }
+.goal-form input[type="number"] {
+  width: 76px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}

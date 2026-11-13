@@ -86,7 +86,7 @@ def test_delete_category_removes_its_rules(client):
 
 
 def test_static_pages_are_served(client):
-    for path in ("/apps.html", "/sites.html", "/devices.html", "/devices.js", "/categories.html", "/common.js", "/list.js", "/categories.js", "/app.js", "/style.css"):
+    for path in ("/apps.html", "/sites.html", "/devices.html", "/devices.js", "/goals.html", "/goals.js", "/categories.html", "/common.js", "/list.js", "/categories.js", "/app.js", "/style.css"):
         assert client.get(path).status_code == 200
 
 

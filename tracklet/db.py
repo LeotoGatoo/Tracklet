@@ -451,7 +451,7 @@ def category_of(conn, process, domain):
 def list_goals(conn):
     return conn.execute(
         "SELECT g.*, c.name AS category, c.color AS color FROM goals g"
-        " JOIN categories c ON c.id = g.category_id ORDER BY g.kind, c.name"
+        " JOIN categories c ON c.id = g.category_id ORDER BY g.enabled DESC, g.kind, c.name"
     ).fetchall()
 
 
