@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from tracklet import db, goals, icons
 from tracklet.browser import BrowserState, clean_url
-from tracklet.sync import SYNC_PORT, Pairing, addresses_for_phone, find_apk, local_addresses
+from tracklet.sync import SYNC_PORT, Pairing, addresses_for_phone, find_apk
 from tracklet.tracker import LiveActivity
 
 WEB_DIR = Path(__file__).with_name("web")
@@ -309,7 +309,7 @@ def create_app(db_path, browser=None, pairing=None, live=None):
     @app.post("/api/pairing")
     def new_pairing_code():
         code, expires_at = pairing.new_code()
-        return {"code": code, "expires_at": expires_at, "addresses": local_addresses(), "port": SYNC_PORT}
+        return {"code": code, "expires_at": expires_at, "addresses": addresses_for_phone(), "port": SYNC_PORT}
 
     @app.get("/api/devices")
     def devices(conn=Depends(get_conn)):
