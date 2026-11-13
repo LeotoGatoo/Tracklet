@@ -5,7 +5,7 @@ import time
 
 from tracklet import db, goals, icons
 from tracklet.exeinfo import exe_description
-from tracklet.browser import BROWSER_PROCESSES, BrowserState
+from tracklet.browser import BROWSER_PROCESSES
 
 IDLE_LIMIT = 120
 MIN_SEGMENT = 2
@@ -133,7 +133,10 @@ def run(db_path, browser=None, stop=None, paused=None, source=None, interval=1.0
     next_cleanup = 0
     while not stop.is_set():
         now = time.time()
-        if now >= next_check:
+        # раз в CHECK_INTERVAL: перечитать список «не учитывать» и проверить цели
+        check_now = now >= next_check
+        if check_now:
+            next_check = now + goals.CHECK_INTERVAL
             tracker.excluded = db.excluded_sets(conn)
         if now >= next_cleanup:
             next_cleanup = now + 3600
@@ -145,10 +148,8 @@ def run(db_path, browser=None, stop=None, paused=None, source=None, interval=1.0
             if tracker.current and tracker.current[0] not in checked:
                 checked.add(tracker.current[0])
                 save_program_info(conn, source, tracker.current[0])
-        if notify and now >= next_check:
-            next_check = now + goals.CHECK_INTERVAL
-            if db.get_meta(conn, "notifications", "on") == "on":
-                goals.check(conn, now, tracker.live_segment(), notify)
+        if check_now and notify and db.get_meta(conn, "notifications", "on") == "on":
+            goals.check(conn, now, tracker.live_segment(), notify)
         stop.wait(interval)
     tracker.stop(time.time())
     conn.close()
