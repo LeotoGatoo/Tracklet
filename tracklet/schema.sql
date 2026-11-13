@@ -58,3 +58,25 @@ CREATE TABLE IF NOT EXISTS icons (
     png  BLOB NOT NULL,
     PRIMARY KEY (kind, name)
 );
+
+-- цели (минимум времени в категории за день) и лимиты (максимум)
+CREATE TABLE IF NOT EXISTS goals (
+    id           INTEGER PRIMARY KEY,
+    kind         TEXT NOT NULL,              -- goal | limit
+    category_id  INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    minutes      INTEGER NOT NULL,
+    scope        TEXT NOT NULL,              -- computer | phones | all
+    warn_percent INTEGER NOT NULL DEFAULT 80, -- предупреждение о приближении к лимиту
+    enabled      INTEGER NOT NULL DEFAULT 1,
+    created_at   INTEGER NOT NULL
+);
+
+-- показанные уведомления: каждое — не больше одного раза за день,
+-- поэтому перезапуск программы и повторная синхронизация их не повторяют
+CREATE TABLE IF NOT EXISTS goal_notifications (
+    goal_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    day     TEXT NOT NULL,                   -- местная дата, ГГГГ-ММ-ДД
+    event   TEXT NOT NULL,                   -- reached | warning | exceeded
+    sent_at INTEGER NOT NULL,
+    PRIMARY KEY (goal_id, day, event)
+);

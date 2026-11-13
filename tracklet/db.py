@@ -424,3 +424,95 @@ def save_label(conn, process, label):
         (process, label),
     )
     conn.commit()
+
+
+# Время по категориям за интервал с обрезкой по его границам: сегмент 23:50–00:20
+# попадает в сегодняшний день только своими 20 минутами. Нужно для дневных целей и лимитов.
+def category_seconds(conn, start, end, scope="all"):
+    rows = conn.execute(
+        "SELECT c.id AS category_id, SUM(MIN(a.ended_at, ?) - MAX(a.started_at, ?)) AS seconds"
+        " FROM activity a" + CATEGORY_JOINS +
+        " WHERE a.ended_at > ? AND a.started_at < ?" + SCOPES[scope] +
+        " GROUP BY c.id",
+        (end, start, start, end),
+    ).fetchall()
+    return {r["category_id"]: r["seconds"] for r in rows}
+
+
+# Категория одной программы или сайта — тем же SQL, что и для сохранённых записей,
+# чтобы для ещё не записанного сегмента действовали те же правила и тот же приоритет.
+def category_of(conn, process, domain):
+    row = conn.execute(
+        "SELECT c.id AS id FROM (SELECT ? AS process, ? AS domain) a" + CATEGORY_JOINS, (process, domain)
+    ).fetchone()
+    return row["id"]
+
+
+def list_goals(conn):
+    return conn.execute(
+        "SELECT g.*, c.name AS category, c.color AS color FROM goals g"
+        " JOIN categories c ON c.id = g.category_id ORDER BY g.kind, c.name"
+    ).fetchall()
+
+
+def get_goal(conn, goal_id):
+    return conn.execute("SELECT * FROM goals WHERE id = ?", (goal_id,)).fetchone()
+
+
+def add_goal(conn, kind, category_id, minutes, scope, warn_percent, enabled, now):
+    cur = conn.execute(
+        "INSERT INTO goals (kind, category_id, minutes, scope, warn_percent, enabled, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (kind, category_id, minutes, scope, warn_percent, int(enabled), now),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+# Если поменялись порог, категория или устройства, сегодняшние уведомления по цели сбрасываются:
+# старые относились к другим условиям, а для новых предупреждение должно прийти заново.
+def update_goal(conn, goal_id, kind, category_id, minutes, scope, warn_percent, enabled, today):
+    old = get_goal(conn, goal_id)
+    if old is None:
+        return False
+    with conn:
+        conn.execute(
+            "UPDATE goals SET kind = ?, category_id = ?, minutes = ?, scope = ?, warn_percent = ?, enabled = ?"
+            " WHERE id = ?",
+            (kind, category_id, minutes, scope, warn_percent, int(enabled), goal_id),
+        )
+        changed = (old["kind"], old["category_id"], old["minutes"], old["scope"], old["warn_percent"]) != (
+            kind, category_id, minutes, scope, warn_percent
+        )
+        if changed:
+            conn.execute("DELETE FROM goal_notifications WHERE goal_id = ? AND day = ?", (goal_id, today))
+    return True
+
+
+def delete_goal(conn, goal_id):
+    cur = conn.execute("DELETE FROM goals WHERE id = ?", (goal_id,))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+# Отметка «уведомление показано». Возвращает True, только если отметки ещё не было —
+# это и гарантирует, что каждое уведомление появится один раз за день.
+def mark_notified(conn, goal_id, day, event, now):
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO goal_notifications (goal_id, day, event, sent_at) VALUES (?, ?, ?, ?)",
+        (goal_id, day, event, now),
+    )
+    conn.commit()
+    return cur.rowcount == 1
+
+
+def notified_events(conn, day):
+    rows = conn.execute("SELECT goal_id, event FROM goal_notifications WHERE day = ?", (day,)).fetchall()
+    result = {}
+    for r in rows:
+        result.setdefault(r["goal_id"], set()).add(r["event"])
+    return result
+
+
+def last_phone_sync(conn):
+    return conn.execute("SELECT MAX(last_sync_at) AS t FROM devices WHERE revoked_at IS NULL").fetchone()["t"]
